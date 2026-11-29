@@ -388,6 +388,10 @@ model Booking {
   @@index([teacherId])
   @@index([status])
   @@index([timeSlotId])
+  // Settlement looks up a user's paid-but-finished bookings by (user, status);
+  // the composite indexes keep settleFinishedBookings() fast as bookings grow.
+  @@index([studentId, status])
+  @@index([teacherId, status])
   @@map("bookings")
 }
 

@@ -41,6 +41,8 @@ const DashboardContent = () => {
     user,
     wallet,
     loading: statsLoading,
+    error: statsError,
+    refetch: refetchStats,
   } = useStudentDashboard();
   const { user: authUser } = useAuth();
   const currency = authUser?.currency;
@@ -109,6 +111,19 @@ const DashboardContent = () => {
       <div className="mb-5 flex justify-end">
         <CustomizeWidgets widgets={STUDENT_WIDGETS} {...widgetPrefs} />
       </div>
+
+      {statsError && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/[0.06] px-5 py-4 text-sm">
+          <span className="text-foreground">Couldn&apos;t load your latest numbers. Check your connection and try again.</span>
+          <button
+            onClick={refetchStats}
+            disabled={statsLoading}
+            className="rounded-full border border-border/70 px-4 py-1.5 text-sm font-medium transition-colors hover:bg-muted/60 disabled:opacity-50"
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* Separated stat tiles */}
       {show("stats") && (

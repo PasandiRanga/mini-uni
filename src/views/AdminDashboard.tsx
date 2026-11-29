@@ -40,8 +40,10 @@ import {
   Paperclip,
   Flag,
   Banknote,
+  BarChart3,
 } from "lucide-react";
 import { DISPUTE_REASONS, DISPUTE_WINDOW_HOURS, type DisputeReason } from "@/lib/disputeReasons";
+import { fetchJson } from "@/lib/fetchJson";
 
 /* -------------------------------------------------------------------------- */
 
@@ -177,8 +179,11 @@ const AdminDashboard = () => {
           </p>
         </div>
 
-        <Tabs defaultValue="teachers" className="w-full">
+        <Tabs defaultValue="overview" className="w-full">
           <TabsList className="mb-6 h-auto max-w-full flex-wrap justify-start rounded-2xl border border-border/70 bg-card/75 p-1.5 shadow-soft backdrop-blur-xl">
+            <TabsTrigger value="overview" className="gap-2">
+              <BarChart3 className="h-4 w-4" /> Overview
+            </TabsTrigger>
             <TabsTrigger value="teachers" className="gap-2">
               <ShieldCheck className="h-4 w-4" /> Teacher verification
               <CountBadge n={counts.teachers} />
@@ -197,6 +202,9 @@ const AdminDashboard = () => {
             </TabsTrigger>
           </TabsList>
 
+          <TabsContent value="overview">
+            <Overview />
+          </TabsContent>
           <TabsContent value="teachers">
             <TeacherReview toast={toast} onChanged={refreshCounts} />
           </TabsContent>
@@ -211,6 +219,97 @@ const AdminDashboard = () => {
           </TabsContent>
         </Tabs>
       </main>
+    </div>
+  );
+};
+
+/* -------------------------------------------------------------------------- *
+ * Overview — platform stats
+ * -------------------------------------------------------------------------- */
+
+const Overview = () => {
+  const [data, setData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setFailed(false);
+    try {
+      setData(await fetchJson<any>("/api/admin/stats", { timeoutMs: 12_000 }));
+    } catch {
+      setFailed(true);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+    const onVisible = () => document.visibilityState === "visible" && load();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [load]);
+
+  if (loading && !data) return <Loading />;
+  if (failed && !data) return <LoadFailed onRetry={load} />;
+  if (!data) return null;
+
+  const cur: string = data.currency || "LKR";
+  const money = (v: number) => formatMoney(v, cur);
+  const sections: { group: string; items: { label: string; value: string | number }[] }[] = [
+    {
+      group: "People",
+      items: [
+        { label: "Students", value: data.users.students },
+        { label: "Teachers", value: data.users.teachers },
+        { label: "Approved teachers", value: data.users.activeTeachers },
+        { label: "Pending verifications", value: data.users.pendingVerifications },
+      ],
+    },
+    {
+      group: "Classes",
+      items: [
+        { label: "Total bookings", value: data.classes.total },
+        { label: "Completed", value: data.classes.completed },
+        { label: "Upcoming", value: data.classes.upcoming },
+        { label: "Open disputes", value: data.disputes.open },
+      ],
+    },
+    {
+      group: "Money",
+      items: [
+        { label: "Top-ups received", value: money(data.money.topUps) },
+        { label: "Class payments", value: money(data.money.classPayments) },
+        { label: "Service fees earned", value: money(data.money.serviceFees) },
+        { label: "Held in escrow", value: money(data.money.escrowHeld) },
+        { label: "Paid out to teachers", value: money(data.money.withdrawalsPaid) },
+        { label: "Withdrawals pending", value: money(data.money.withdrawalsPending) },
+      ],
+    },
+  ];
+
+  return (
+    <div className="space-y-8">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">A snapshot of the platform. Money shown in {cur}.</p>
+        <Button variant="ghost" size="sm" onClick={load} className="gap-2 text-muted-foreground">
+          <RefreshCw className="h-4 w-4" /> Refresh
+        </Button>
+      </div>
+      {sections.map((sec) => (
+        <section key={sec.group}>
+          <h3 className="mb-3 text-sm font-semibold text-muted-foreground">{sec.group}</h3>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+            {sec.items.map((s) => (
+              <div key={s.label} className="rounded-2xl border border-border/70 bg-card/80 p-5 shadow-card">
+                <p className="text-2xl font-semibold tabular-nums">{s.value}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{s.label}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
     </div>
   );
 };

@@ -4,6 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { format } from "date-fns";
 import { isPostExpired } from "@/components/post/postCardBits";
 import { splitGrade } from "@/lib/classLevels";
+import { fetchJson } from "@/lib/fetchJson";
 
 const norm = (s?: string | null) => (s || "").trim().toLowerCase();
 
@@ -49,6 +50,8 @@ export const useStudentDashboard = () => {
     const [calendarEvents, setCalendarEvents] = useState<any[]>([]);
     const [wallet, setWallet] = useState<any>(null);
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(false);
+    const [reloadKey, setReloadKey] = useState(0);
     const { user: authUser } = useAuth();
     const studentId = authUser?.id;
 
@@ -66,7 +69,10 @@ export const useStudentDashboard = () => {
     useEffect(() => {
         if (!studentId) return;
         let cancelled = false;
-        const getJson = (url: string) => fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+        setLoading(true);
+        setError(false);
+        // Each call fails fast on a hung/slow API instead of spinning forever.
+        const getJson = (url: string) => fetchJson<any>(url, { timeoutMs: 12_000 }).catch(() => null);
 
         (async () => {
             // One round of parallel requests, then a single update, so the tiles
@@ -78,6 +84,10 @@ export const useStudentDashboard = () => {
                 getJson(`/api/wallets/me`),
             ]);
             if (cancelled) return;
+
+            // If the core data couldn't load, flag it so the UI can offer a retry
+            // instead of silently showing dashes.
+            setError(bookingsRes === null || walletRes === null);
 
             const bookings: any[] = Array.isArray(bookingsRes) ? bookingsRes : [];
             const live = bookings.filter((b) => b.status !== "CANCELLED");
@@ -144,11 +154,13 @@ export const useStudentDashboard = () => {
         return () => {
             cancelled = true;
         };
-    }, [studentId]);
+    }, [studentId, reloadKey]);
 
     return {
         user,
         loading,
+        error,
+        refetch: () => setReloadKey((k) => k + 1),
         upcomingClasses,
         recentTeachers,
         enrolledCourses,

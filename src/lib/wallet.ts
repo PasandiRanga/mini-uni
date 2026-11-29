@@ -278,11 +278,11 @@ async function raiseNoShowConflict(bookingId: string, teacherId: string, student
  * A booking with an open dispute is left for an admin. Called whenever classes
  * or wallets are read, so balances stay right without a background job.
  */
-export async function settleDueBookings(who: { teacherId: string } | { studentId: string }) {
+export async function settleDueBookings(who?: { teacherId: string } | { studentId: string }) {
   const windowAgo = new Date(Date.now() - DISPUTE_WINDOW_MS);
   const due = await prisma.booking.findMany({
     where: {
-      ...who,
+      ...(who ?? {}),
       status: "COMPLETED",
       settlementOutcome: null,
       dispute: { is: null },
@@ -562,8 +562,9 @@ export async function rejectWithdrawal(withdrawalId: string, note: string) {
  * hold, withdrawal history, and whether payouts are set up.
  */
 export async function getWalletSnapshot(userId: string) {
-  await settleDueBookings({ teacherId: userId });
-
+  // Pure read: callers settle first (the wallet route via settleFinishedBookings,
+  // the withdraw route via settleDueBookings), so escrow is already cleared and we
+  // don't settle twice per read.
   const wallet = await getWalletForUser(userId);
 
   const [transactions, withdrawals, holds, profile] = await Promise.all([
