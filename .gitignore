@@ -50,6 +50,7 @@ tsconfig.tsbuildinfo
 
 # QA audit artifacts (local only — report, screenshots, Playwright snapshots)
 /qa/
+.playwright-mcp/
 
 # Agent skills / tooling installed locally
 /.agents/
