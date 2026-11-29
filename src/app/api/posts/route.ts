@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { slotsWithSeats } from "@/lib/seats";
 import { storeImage } from "@/lib/blob";
+import { isGoogleConfigured } from "@/lib/googleCalendar";
 
 export async function GET(request: Request) {
     try {
@@ -96,6 +97,23 @@ async function createPost(request: Request) {
                 return NextResponse.json({ error: "Your teacher profile is awaiting admin approval. You can post classes once it's approved.", code: "TEACHER_NOT_APPROVED" }, { status: 403 });
             }
             teacherCurrency = user.currency || "LKR";
+
+            // Every booked class gets a Google Meet link from the teacher's own
+            // calendar, so a class can only be posted once Google Calendar is
+            // connected. (Skipped when Google isn't configured for this
+            // deployment, since connecting would be impossible.)
+            if (isGoogleConfigured()) {
+                const googleAccount = await prisma.googleAccount.findUnique({
+                    where: { userId },
+                    select: { id: true },
+                });
+                if (!googleAccount) {
+                    return NextResponse.json(
+                        { error: "Connect Google Calendar before posting a class, so every booking gets a Meet link.", code: "CALENDAR_NOT_CONNECTED" },
+                        { status: 403 }
+                    );
+                }
+            }
         }
 
         // Sanitize payload

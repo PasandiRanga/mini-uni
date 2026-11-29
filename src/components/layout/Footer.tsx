@@ -15,7 +15,7 @@ const Footer = () => {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-10 md:grid-cols-4">
+        <div className="grid grid-cols-1 gap-10 md:grid-cols-3">
           {/* Brand */}
           <div className="md:col-span-1">
             <Link href="/" className="mb-4 flex items-center gap-2.5">
@@ -48,19 +48,6 @@ const Footer = () => {
             <ul className="space-y-3 text-sm">
               <li><Link href="/teachers" className="link-underline text-background/70 transition-colors hover:text-background">Find Teachers</Link></li>
               <li><Link href="/how-it-works" className="link-underline text-background/70 transition-colors hover:text-background">How It Works</Link></li>
-              <li><Link href="/subjects" className="link-underline text-background/70 transition-colors hover:text-background">Browse Subjects</Link></li>
-              <li><Link href="/pricing" className="link-underline text-background/70 transition-colors hover:text-background">Pricing</Link></li>
-            </ul>
-          </div>
-
-          {/* For Teachers */}
-          <div>
-            <h4 className="mb-5 text-xs font-semibold uppercase tracking-[0.18em] text-background/50">For Teachers</h4>
-            <ul className="space-y-3 text-sm">
-              <li><Link href="/for-teachers" className="link-underline text-background/70 transition-colors hover:text-background">Start Teaching</Link></li>
-              <li><Link href="/verification" className="link-underline text-background/70 transition-colors hover:text-background">Verification Process</Link></li>
-              <li><Link href="/teacher-resources" className="link-underline text-background/70 transition-colors hover:text-background">Resources</Link></li>
-              <li><Link href="/success-stories" className="link-underline text-background/70 transition-colors hover:text-background">Success Stories</Link></li>
             </ul>
           </div>
 
@@ -68,8 +55,6 @@ const Footer = () => {
           <div>
             <h4 className="mb-5 text-xs font-semibold uppercase tracking-[0.18em] text-background/50">Support</h4>
             <ul className="space-y-3 text-sm">
-              <li><Link href="/help" className="link-underline text-background/70 transition-colors hover:text-background">Help Center</Link></li>
-              <li><Link href="/contact" className="link-underline text-background/70 transition-colors hover:text-background">Contact Us</Link></li>
               <li><Link href="/privacy" className="link-underline text-background/70 transition-colors hover:text-background">Privacy Policy</Link></li>
               <li><Link href="/terms" className="link-underline text-background/70 transition-colors hover:text-background">Terms of Service</Link></li>
             </ul>

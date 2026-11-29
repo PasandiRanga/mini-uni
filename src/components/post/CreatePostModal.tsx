@@ -85,6 +85,12 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ open, onOpenChange, e
     fetch('/api/google').then((r) => (r.ok ? r.json() : null)).then((d) => d && setGoogleStatus(d)).catch(() => { /* ignore */ });
   }, [open, isTeacher]);
 
+  // A class can only be posted once Google Calendar is connected, so every
+  // booking gets a Meet link. Enforced only when Google is configured for this
+  // deployment, and not while editing an existing post. (The server enforces
+  // this too; this just keeps the teacher from submitting a doomed request.)
+  const needsCalendar = isTeacher && !editId && googleStatus?.configured === true && googleStatus?.connected === false;
+
   useEffect(() => {
     if (!open || !isAuthenticated || !isTeacher) return;
     fetch('/api/teachers/occupied-slots')
@@ -221,6 +227,7 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ open, onOpenChange, e
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isTeacher) {
+      if (needsCalendar) { toast({ title: 'Connect Google Calendar', description: 'Connect your Google Calendar before posting a class so every booking gets a Meet link.', variant: 'destructive' }); return; }
       if (classTypes.length === 0) { toast({ title: 'Pick a class type', variant: 'destructive' }); return; }
       if (slots.length === 0) { toast({ title: 'Add at least one time slot', variant: 'destructive' }); return; }
       if (ratePerHour === '' || Number(ratePerHour) <= 0) { toast({ title: 'Enter an hourly rate', variant: 'destructive' }); return; }
@@ -370,7 +377,9 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ open, onOpenChange, e
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/[0.06] px-4 py-3 text-sm">
                   <span className="flex items-center gap-2 text-foreground">
                     <Video className="h-4 w-4 shrink-0 text-primary" />
-                    Connect Google Calendar so this class gets a Meet link automatically.
+                    {editId
+                      ? 'Connect Google Calendar so this class gets a Meet link automatically.'
+                      : 'Connect Google Calendar before posting a class, so every booking gets a Meet link.'}
                   </span>
                   <Button variant="outline" size="sm" asChild onClick={() => onOpenChange(false)}>
                     <Link href="/teacher/dashboard?tab=settings">Connect</Link>
@@ -598,7 +607,7 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ open, onOpenChange, e
 
               <div className="flex items-center justify-between gap-3 pt-2">
                 <Button type="button" variant="ghost" onClick={handleCancel}>Cancel</Button>
-                <Button type="submit" variant="hero" disabled={submitting || !canSubmit}>
+                <Button type="submit" variant="hero" disabled={submitting || !canSubmit || needsCalendar}>
                   {submitting ? (editId ? 'Saving…' : 'Publishing…') : editId ? 'Save changes' : 'Create and publish'}
                 </Button>
               </div>
