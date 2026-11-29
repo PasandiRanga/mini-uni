@@ -1,8 +1,8 @@
 import prisma from "./prisma";
 import { refundBookingToStudent, settleDueBookings } from "./wallet";
 import { releaseSeat } from "./seats";
-import { createNotification } from "./notifications";
 import { DISPUTE_WINDOW_HOURS } from "./disputeReasons";
+import { Prisma } from "@prisma/client";
 
 /** Bookings that still hold a seat and haven't happened yet. */
 export const OPEN_BOOKING_STATUSES = ["PENDING_PAYMENT", "PAYMENT_COMPLETED", "CONFIRMED"] as const;
@@ -61,39 +61,30 @@ export async function cancelBooking(bookingId: string, reason?: string, cancelle
  * right without a background job. Safe to run repeatedly or concurrently:
  * each step only acts on rows still in the earlier state.
  */
-export async function settleFinishedBookings(who: { teacherId: string } | { studentId: string }) {
+export async function settleFinishedBookings(who?: { teacherId: string } | { studentId: string }) {
   const now = new Date();
+  // Omitting `who` settles every user's bookings — used by the settlement cron.
+  const scope = who ?? {};
 
   const finished = await prisma.booking.findMany({
-    where: { ...who, status: { in: [...PAID_BOOKING_STATUSES] }, timeSlot: { endTime: { lte: now } } },
-    select: { id: true, studentId: true, teacherId: true, teacher: { select: { firstName: true } } },
+    where: { ...scope, status: { in: [...PAID_BOOKING_STATUSES] }, timeSlot: { endTime: { lte: now } } },
+    select: { id: true },
   });
-  for (const b of finished) {
-    try {
-      const { count } = await prisma.booking.updateMany({
-        where: { id: b.id, status: { in: [...PAID_BOOKING_STATUSES] } },
-        data: { status: "COMPLETED", completedAt: now },
-      });
-      // Only the run that completed it prompts both sides, so it's asked once.
-      if (count === 1) {
-        await createNotification({
-          userId: b.studentId,
-          type: "CLASS_COMPLETION",
-          title: "Did your class happen?",
-          message: `Confirm your class with ${b.teacher.firstName} went ahead, or report a problem if it did not. You have ${DISPUTE_WINDOW_HOURS} hours. Find it in My Classes.`,
-          metadata: { bookingId: b.id },
-        });
-        await createNotification({
-          userId: b.teacherId,
-          type: "CLASS_COMPLETION",
-          title: "Did your class happen?",
-          message: `Confirm your class went ahead, or mark the student as a no-show if they didn't join. You have ${DISPUTE_WINDOW_HOURS} hours. Find it in My Classes.`,
-          metadata: { bookingId: b.id },
-        });
-      }
-    } catch (err) {
-      console.error(`Couldn't complete booking ${b.id}:`, err);
-    }
+  if (finished.length > 0) {
+    const finishedIds = finished.map((b) => b.id);
+    // Flip them all to COMPLETED in one query (the status guard keeps it idempotent),
+    // instead of a round-trip per booking.
+    await prisma.booking.updateMany({
+      where: { id: { in: finishedIds }, status: { in: [...PAID_BOOKING_STATUSES] } },
+      data: { status: "COMPLETED", completedAt: now },
+    });
+    // Only the rows THIS run just flipped carry our exact `now`, so prompt only
+    // those — a concurrent run can't double-send the "did your class happen?" ask.
+    const justCompleted = await prisma.booking.findMany({
+      where: { id: { in: finishedIds }, status: "COMPLETED", completedAt: now },
+      select: { id: true, studentId: true, teacherId: true, teacher: { select: { firstName: true } } },
+    });
+    await notifyClassCompletions(justCompleted);
   }
 
   try {
@@ -105,7 +96,52 @@ export async function settleFinishedBookings(who: { teacherId: string } | { stud
 
   // Never paid and the class has started: nothing to refund, nothing to teach.
   await prisma.booking.updateMany({
-    where: { ...who, status: "PENDING_PAYMENT", timeSlot: { startTime: { lte: now } } },
+    where: { ...scope, status: "PENDING_PAYMENT", timeSlot: { startTime: { lte: now } } },
     data: { status: "CANCELLED", cancelledAt: now, cancellationReason: "Not paid before the class started" },
   });
+}
+
+/**
+ * Sends the one-time "did your class happen?" prompt to both sides of each
+ * just-completed booking, in two batched queries (one preference lookup, one
+ * insert) rather than several per booking. Honors each user's in-app preference,
+ * like createNotification. Never throws.
+ */
+async function notifyClassCompletions(
+  bookings: { id: string; studentId: string; teacherId: string; teacher: { firstName: string } }[],
+) {
+  if (bookings.length === 0) return;
+  try {
+    const userIds = Array.from(new Set(bookings.flatMap((b) => [b.studentId, b.teacherId])));
+    const users = await prisma.user.findMany({
+      where: { id: { in: userIds } },
+      select: { id: true, notifyInApp: true },
+    });
+    const muted = new Set(users.filter((u) => u.notifyInApp === false).map((u) => u.id));
+
+    const rows: Prisma.NotificationCreateManyInput[] = [];
+    for (const b of bookings) {
+      if (!muted.has(b.studentId)) {
+        rows.push({
+          userId: b.studentId,
+          type: "CLASS_COMPLETION",
+          title: "Did your class happen?",
+          message: `Confirm your class with ${b.teacher.firstName} went ahead, or report a problem if it did not. You have ${DISPUTE_WINDOW_HOURS} hours. Find it in My Classes.`,
+          metadata: { bookingId: b.id },
+        });
+      }
+      if (!muted.has(b.teacherId)) {
+        rows.push({
+          userId: b.teacherId,
+          type: "CLASS_COMPLETION",
+          title: "Did your class happen?",
+          message: `Confirm your class went ahead, or mark the student as a no-show if they didn't join. You have ${DISPUTE_WINDOW_HOURS} hours. Find it in My Classes.`,
+          metadata: { bookingId: b.id },
+        });
+      }
+    }
+    if (rows.length > 0) await prisma.notification.createMany({ data: rows });
+  } catch (err) {
+    console.error("Couldn't send class-completion notifications:", err);
+  }
 }

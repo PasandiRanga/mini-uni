@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { getSessionFromRequest } from "@/lib/auth";
-import { getWalletSnapshot, minWithdrawal, requestWithdrawal } from "@/lib/wallet";
+import { getWalletSnapshot, minWithdrawal, requestWithdrawal, settleDueBookings } from "@/lib/wallet";
 import { formatMoney } from "@/lib/currency";
 
 export async function POST(request: Request) {
@@ -37,8 +37,9 @@ export async function POST(request: Request) {
             );
         }
 
-        // Snapshot first: it clears any escrow that has come due, so a teacher
-        // whose class just ended can withdraw straight away.
+        // Settle first so any escrow that has come due is released, then read:
+        // a teacher whose class just ended can withdraw straight away.
+        await settleDueBookings({ teacherId: session.sub });
         const wallet = await getWalletSnapshot(session.sub);
 
         if (!wallet.hasBankDetails) {

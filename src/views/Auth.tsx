@@ -5,20 +5,13 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { GraduationCap, Mail, Lock, User, ArrowRight, Eye, EyeOff, BookOpen, Users } from "lucide-react";
+import { GraduationCap, Mail, Lock, User, ArrowRight, Eye, EyeOff, ShieldCheck, Wallet, Video } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { GoogleButton } from "@/components/auth/GoogleButton";
 
 type AuthMode = "login" | "signup";
 type UserRole = "student" | "teacher";
-
-type Teacher = {
-  id: string;
-  firstName?: string;
-  lastName?: string;
-  verified?: boolean;
-};
 
 const Auth = () => {
   const searchParams = useSearchParams();
@@ -92,25 +85,6 @@ const Auth = () => {
     }
   };
 
-  // Teachers list for informational display on the auth page
-  const [teachers, setTeachers] = useState<Teacher[]>([]);
-  useEffect(() => {
-    const fetchTeachers = async () => {
-      try {
-        const res = await fetch(`/api/teachers`);
-        if (res.ok) {
-          const data = await res.json();
-          setTeachers(data || []);
-        }
-      } catch (e) {
-        // non-fatal for auth page
-        console.error('Failed to fetch teachers', e);
-      }
-    };
-    fetchTeachers();
-  }, []);
-
-  const verifiedCount = teachers.filter((t) => t.verified).length;
 
   return (
     <div className="relative flex min-h-screen overflow-hidden bg-background">
@@ -281,16 +255,19 @@ const Auth = () => {
 
           <div className="grid grid-cols-3 gap-6 mt-12">
             <div className="bg-primary-foreground/10 rounded-2xl p-4 backdrop-blur-sm">
-              <p className="text-3xl font-bold">2.5K+</p>
-              <p className="text-sm text-primary-foreground/80">Active Students</p>
+              <ShieldCheck className="h-6 w-6 mb-2 text-primary-foreground" strokeWidth={1.75} />
+              <p className="text-base font-semibold">Verified</p>
+              <p className="text-sm text-primary-foreground/80">ID-checked teachers</p>
             </div>
             <div className="bg-primary-foreground/10 rounded-2xl p-4 backdrop-blur-sm">
-              <p className="text-3xl font-bold">{verifiedCount > 0 ? verifiedCount : '-'}</p>
-              <p className="text-sm text-primary-foreground/80">Verified Teachers</p>
+              <Wallet className="h-6 w-6 mb-2 text-primary-foreground" strokeWidth={1.75} />
+              <p className="text-base font-semibold">Escrow</p>
+              <p className="text-sm text-primary-foreground/80">Payments held safely</p>
             </div>
             <div className="bg-primary-foreground/10 rounded-2xl p-4 backdrop-blur-sm">
-              <p className="text-3xl font-bold">50+</p>
-              <p className="text-sm text-primary-foreground/80">Subjects</p>
+              <Video className="h-6 w-6 mb-2 text-primary-foreground" strokeWidth={1.75} />
+              <p className="text-base font-semibold">Google Meet</p>
+              <p className="text-sm text-primary-foreground/80">Live video classes</p>
             </div>
           </div>
         </div>

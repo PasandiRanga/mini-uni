@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
+import { fetchJson } from "@/lib/fetchJson";
 
 interface NotificationItem {
   id: string;
@@ -32,6 +33,7 @@ const NotificationBell = () => {
   const [unread, setUnread] = useState(0);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const router = useRouter();
   const { user } = useAuth();
@@ -41,13 +43,16 @@ const NotificationBell = () => {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/notifications");
-      if (!res.ok) return;
-      const data = await res.json();
+      const data = await fetchJson<{ items?: NotificationItem[]; unreadCount?: number }>(
+        "/api/notifications",
+        { timeoutMs: 10_000 },
+      );
       setItems(data.items || []);
       setUnread(data.unreadCount || 0);
+      setError(false);
     } catch {
-      /* offline / transient - leave the last known state */
+      // Keep the last known list; the popover shows a retry only if we have nothing.
+      setError(true);
     }
   }, []);
 
@@ -118,7 +123,15 @@ const NotificationBell = () => {
         </div>
 
         <div className="max-h-96 overflow-y-auto">
-          {items.length === 0 ? (
+          {error && items.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-3 px-4 py-10 text-center">
+              <Bell className="h-6 w-6 text-muted-foreground" />
+              <p className="text-sm text-muted-foreground">Couldn&apos;t load notifications.</p>
+              <button onClick={load} className="text-xs font-medium text-primary hover:underline">
+                Try again
+              </button>
+            </div>
+          ) : items.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-2 px-4 py-10 text-center">
               <Bell className="h-6 w-6 text-muted-foreground" />
               <p className="text-sm text-muted-foreground">You're all caught up.</p>

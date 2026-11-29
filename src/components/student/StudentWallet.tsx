@@ -18,6 +18,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { formatMoney } from "@/lib/currency";
 import { compressImage } from "@/lib/imageCompress";
 import { BANK_DEPOSIT_ACCOUNT } from "@/lib/bankDeposit";
+import { fetchJson } from "@/lib/fetchJson";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -106,6 +107,7 @@ const StudentWallet: React.FC = () => {
   const { toast } = useToast();
   const [wallet, setWallet] = useState<WalletData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
   const [filter, setFilter] = useState<FilterId>("all");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [amount, setAmount] = useState("");
@@ -121,10 +123,10 @@ const StudentWallet: React.FC = () => {
   const fetchWallet = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/wallets/me");
-      if (res.ok) setWallet(await res.json());
+      setWallet(await fetchJson<WalletData>("/api/wallets/me", { timeoutMs: 12_000 }));
+      setError(false);
     } catch {
-      /* ignore - the empty state covers it */
+      setError(true);
     } finally {
       setLoading(false);
     }
@@ -237,6 +239,15 @@ const StudentWallet: React.FC = () => {
           <span className="hidden sm:inline">Refresh</span>
         </Button>
       </div>
+
+      {error && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/[0.06] px-5 py-4 text-sm">
+          <span className="text-foreground">
+            {wallet ? "Couldn't refresh your wallet — showing the last loaded figures." : "Couldn't load your wallet. Check your connection and try again."}
+          </span>
+          <Button variant="outline" size="sm" onClick={fetchWallet} disabled={loading}>Retry</Button>
+        </div>
+      )}
 
       {pendingTopUps.length > 0 && (
         <div className="flex items-start gap-3 rounded-2xl border border-warning/40 bg-warning/[0.08] px-5 py-4 text-sm">
