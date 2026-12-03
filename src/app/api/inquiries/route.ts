@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { getSessionFromRequest } from "@/lib/auth";
 import { createNotification } from "@/lib/notifications";
 import { buildRequestResponseEmail, sendEmail } from "@/lib/email";
+import { isGoogleConfigured } from "@/lib/googleCalendar";
 
 const MAX_MESSAGE_LENGTH = 2000;
 
@@ -62,6 +63,21 @@ export async function POST(request: Request) {
                     { error: "Your teacher profile is awaiting admin approval. You can respond once it's approved.", code: "TEACHER_NOT_APPROVED" },
                     { status: 403 }
                 );
+            }
+            // Accepting this offer books a class, which needs a Meet link, so the
+            // teacher must have Google Calendar connected before they can offer —
+            // same rule as posting a class. (Skipped when Google isn't configured.)
+            if (isGoogleConfigured()) {
+                const googleAccount = await prisma.googleAccount.findUnique({
+                    where: { userId: senderId },
+                    select: { id: true },
+                });
+                if (!googleAccount) {
+                    return NextResponse.json(
+                        { error: "Connect Google Calendar before sending an offer, so the booked class gets a Meet link.", code: "CALENDAR_NOT_CONNECTED" },
+                        { status: 403 }
+                    );
+                }
             }
             // One live response per teacher per request; a declined or cancelled one can be replaced.
             const existing = await prisma.inquiry.findFirst({

@@ -12,19 +12,55 @@ import "@/index.css";
 import { Providers } from "./providers";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
+import { SITE_URL, SITE_NAME, SITE_DESCRIPTION, organizationJsonLd, websiteJsonLd } from "@/lib/seo";
+
+const TITLE = "MiniUni - Find Verified Teachers & Learn Online in Sri Lanka";
 
 export const metadata: Metadata = {
-    title: "MiniUni - Find Verified Teachers & Learn Anything",
-    description: "Connect with verified teachers in your area. Post what you want to learn, find the perfect teacher, and book classes instantly with secure payments and video calls.",
-    keywords: ["tutoring", "online classes", "find teachers", "learn", "education", "private lessons", "verified teachers"],
+    // Resolves canonical, Open Graph and icon URLs against the real domain.
+    metadataBase: new URL(SITE_URL),
+    title: {
+        default: TITLE,
+        template: "%s | MiniUni",
+    },
+    description: SITE_DESCRIPTION,
+    applicationName: SITE_NAME,
+    keywords: ["MiniUni", "tutoring Sri Lanka", "online classes", "find teachers", "private tuition", "learn online", "verified teachers", "online tuition"],
+    alternates: {
+        canonical: "/",
+    },
     openGraph: {
-        title: "MiniUni - Find Verified Teachers & Learn Anything",
-        description: "Connect with verified teachers in your area. Post what you want to learn, find the perfect teacher, and book classes instantly.",
+        title: TITLE,
+        description: SITE_DESCRIPTION,
+        url: SITE_URL,
+        siteName: SITE_NAME,
+        locale: "en_LK",
         type: "website",
+        images: [{ url: `${SITE_URL}/og.png`, width: 1200, height: 630, alt: "MiniUni" }],
     },
     twitter: {
         card: "summary_large_image",
+        title: TITLE,
+        description: SITE_DESCRIPTION,
         site: "@miniuni",
+        images: [`${SITE_URL}/og.png`],
+    },
+    robots: {
+        index: true,
+        follow: true,
+        googleBot: {
+            index: true,
+            follow: true,
+            "max-image-preview": "large",
+            "max-snippet": -1,
+        },
+    },
+    icons: {
+        icon: [
+            { url: "/favicon.ico", sizes: "48x48" },
+            { url: "/icon.svg", type: "image/svg+xml" },
+        ],
+        apple: "/apple-icon.png",
     },
 };
 
@@ -41,6 +77,15 @@ export default function RootLayout({
                     <Toaster />
                     <Sonner />
                 </Providers>
+                {/* Brand entity for search: drives the logo in search features. */}
+                <script
+                    type="application/ld+json"
+                    dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }}
+                />
+                <script
+                    type="application/ld+json"
+                    dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
+                />
             </body>
         </html>
     );
