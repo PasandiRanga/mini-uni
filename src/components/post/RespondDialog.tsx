@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from "react";
-import { Loader2, Send } from "lucide-react";
+import { Loader2, Send, Video } from "lucide-react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -47,6 +48,7 @@ const RespondDialog = ({ post, open, onOpenChange, onSent }: RespondDialogProps)
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [googleStatus, setGoogleStatus] = useState<{ configured: boolean; connected: boolean } | null>(null);
   const studentName = post?.user?.firstName || "the student";
   const currency = post?.currency;
   const willingRate = post?.ratePerHour != null ? Number(post.ratePerHour) : null;
@@ -56,6 +58,9 @@ const RespondDialog = ({ post, open, onOpenChange, onSent }: RespondDialogProps)
     ? Math.round((new Date(selectedSlot.endTime).getTime() - new Date(selectedSlot.startTime).getTime()) / 60000)
     : 0;
   const total = Number(rate) > 0 && durationMins > 0 ? Math.round(Number(rate) * (durationMins / 60) * 100) / 100 : 0;
+  // Accepting an offer books a class, which needs a Meet link, so the teacher
+  // must have Google Calendar connected first (enforced server-side too).
+  const needsCalendar = googleStatus?.configured === true && googleStatus?.connected === false;
 
   // A starter the teacher edits, plus the student's available times to pick from.
   useEffect(() => {
@@ -69,6 +74,8 @@ const RespondDialog = ({ post, open, onOpenChange, onSent }: RespondDialogProps)
     setSelectedSlotId(null);
     setSlots([]);
     setLoadingSlots(true);
+    setGoogleStatus(null);
+    fetch("/api/google").then((r) => (r.ok ? r.json() : null)).then((d) => d && setGoogleStatus(d)).catch(() => { /* ignore */ });
     fetch(`/api/posts/${post.id}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
@@ -92,6 +99,10 @@ const RespondDialog = ({ post, open, onOpenChange, onSent }: RespondDialogProps)
       toast({ title: "Pick one of their times", variant: "destructive" });
       return;
     }
+    if (needsCalendar) {
+      toast({ title: "Connect Google Calendar", description: "Connect your Google Calendar before sending an offer so the booked class gets a Meet link.", variant: "destructive" });
+      return;
+    }
     setSending(true);
     try {
       const res = await fetch("/api/inquiries", {
@@ -105,6 +116,10 @@ const RespondDialog = ({ post, open, onOpenChange, onSent }: RespondDialogProps)
         }),
       });
       const data = await res.json().catch(() => ({}));
+      if (res.status === 403 && data.code === "CALENDAR_NOT_CONNECTED") {
+        toast({ title: "Connect Google Calendar", description: data.error, variant: "destructive" });
+        return;
+      }
       if (res.status === 409 && data.code === "ALREADY_RESPONDED") {
         toast({ title: "Already sent", description: `You've already responded to ${studentName}.` });
         onSent(post.id);
@@ -129,6 +144,17 @@ const RespondDialog = ({ post, open, onOpenChange, onSent }: RespondDialogProps)
           <DialogTitle>Respond to {studentName}</DialogTitle>
           <DialogDescription className="line-clamp-2">{post?.title}</DialogDescription>
         </DialogHeader>
+        {needsCalendar && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/[0.06] px-4 py-3 text-sm">
+            <span className="flex items-center gap-2 text-foreground">
+              <Video className="h-4 w-4 shrink-0 text-primary" />
+              Connect Google Calendar before sending an offer, so the booked class gets a Meet link.
+            </span>
+            <Button variant="outline" size="sm" asChild onClick={() => onOpenChange(false)}>
+              <Link href="/teacher/dashboard?tab=settings">Connect</Link>
+            </Button>
+          </div>
+        )}
         <div className="space-y-2">
           <Textarea
             value={message}
@@ -188,7 +214,7 @@ const RespondDialog = ({ post, open, onOpenChange, onSent }: RespondDialogProps)
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={sending}>
             Cancel
           </Button>
-          <Button variant="hero" className="gap-2" onClick={send} disabled={sending || !message.trim() || !(Number(rate) > 0) || !selectedSlotId}>
+          <Button variant="hero" className="gap-2" onClick={send} disabled={sending || !message.trim() || !(Number(rate) > 0) || !selectedSlotId || needsCalendar}>
             {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             Send offer
           </Button>
