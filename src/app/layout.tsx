@@ -55,13 +55,8 @@ export const metadata: Metadata = {
             "max-snippet": -1,
         },
     },
-    icons: {
-        icon: [
-            { url: "/favicon.ico", sizes: "48x48" },
-            { url: "/icon.svg", type: "image/svg+xml" },
-        ],
-        apple: "/apple-icon.png",
-    },
+    // Icons come from the app-dir file conventions (favicon.ico, icon.svg,
+    // apple-icon.png), which Next links automatically — no `icons` config needed.
 };
 
 export default function RootLayout({
