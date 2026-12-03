@@ -55,7 +55,7 @@ const VIEWS: {
   {
     id: 'upcoming',
     label: 'Upcoming',
-    statuses: ['CONFIRMED', 'IN_PROGRESS'],
+    statuses: ['PENDING_CONFIRMATION', 'CONFIRMED', 'IN_PROGRESS'],
     emptyIcon: Calendar,
     emptyText: 'No upcoming classes yet. Confirmed classes appear here.',
   },
@@ -92,6 +92,7 @@ const statusLabel = (b: Booking) => {
   return (
     {
       CONFIRMED: 'Confirmed',
+      PENDING_CONFIRMATION: 'Awaiting confirmation',
       PAYMENT_COMPLETED: 'Paid',
       PENDING_PAYMENT: 'Awaiting payment',
       IN_PROGRESS: 'In progress',
@@ -252,12 +253,38 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
     }
   };
 
+  const [decidingId, setDecidingId] = useState<string | null>(null);
+
+  const handleDecision = async (b: Booking, action: 'accept' | 'decline') => {
+    setDecidingId(b.id);
+    try {
+      const res = await fetch(`/api/bookings/${b.id}/${action}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || 'Could not update the booking');
+      toast(
+        action === 'accept'
+          ? { title: 'Booking confirmed', description: 'The class is now on your schedule, with a Meet link if Google is connected.' }
+          : { title: 'Booking declined', description: 'The student has been fully refunded.' }
+      );
+      fetchBookings();
+    } catch (err: any) {
+      toast({ title: "Couldn't update", description: err?.message || 'Try again', variant: 'destructive' });
+    } finally {
+      setDecidingId(null);
+    }
+  };
+
   const statusClasses = (status: string) => {
     switch ((status || '').toUpperCase()) {
       case 'COMPLETED': return 'bg-success/10 text-success';
       case 'CANCELLED': return 'bg-destructive/10 text-destructive';
       case 'IN_PROGRESS': return 'bg-accent/10 text-accent';
       case 'CONFIRMED': return 'bg-primary/10 text-primary';
+      case 'PENDING_CONFIRMATION': return 'bg-warning/10 text-warning';
       case 'DISPUTED': return 'bg-warning/10 text-warning';
       default: return 'bg-muted text-muted-foreground';
     }
@@ -282,14 +309,22 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
     const otherConfirmed = isStudent ? b.teacherConfirmed : b.studentConfirmed;
     const canAnswer = !isStudent && !preview && b.dispute?.status === 'OPEN';
     const status = (b.status || '').toUpperCase();
+    const isPendingConfirm = status === 'PENDING_CONFIRMATION';
+    // The teacher accepts or declines a paid booking that's waiting on them.
+    const canDecide = !preview && !isStudent && isPendingConfirm;
     const canJoin = isFuture && !!b.googleMeetLink;
     const cancellationCutoff = start ? new Date(start.getTime() - 60 * 60 * 1000) : null;
     const canCancel = isFuture
       && !!cancellationCutoff
       && cancellationCutoff.getTime() > Date.now()
       && !preview
-      && ['CONFIRMED', 'PAYMENT_COMPLETED', 'PENDING_PAYMENT'].includes(status);
-    const hasActions = canJoin || canCancel || canRate || canConfirm || canMarkAbsent || canReport || canAnswer;
+      && (
+        // The student can back out of a pending booking too (full refund, no fee);
+        // the teacher uses accept/decline for those instead of a plain cancel.
+        (isStudent && ['CONFIRMED', 'PAYMENT_COMPLETED', 'PENDING_PAYMENT', 'PENDING_CONFIRMATION'].includes(status))
+        || (!isStudent && ['CONFIRMED', 'PAYMENT_COMPLETED', 'PENDING_PAYMENT'].includes(status))
+      );
+    const hasActions = canJoin || canCancel || canRate || canConfirm || canMarkAbsent || canReport || canAnswer || canDecide;
 
     return (
       <div key={b.id} className="rounded-2xl border border-border/70 bg-background/40 p-4 transition-colors hover:bg-muted/40">
@@ -315,6 +350,29 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
 
         {hasActions && (
           <div className="mt-3 flex flex-wrap items-center gap-2 sm:justify-end">
+            {canDecide && (
+              <>
+                <Button
+                  size="sm"
+                  variant="hero"
+                  className="h-8"
+                  disabled={decidingId === b.id}
+                  onClick={() => handleDecision(b, 'accept')}
+                >
+                  {decidingId === b.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle className="h-3.5 w-3.5" />}
+                  Accept
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-8 text-destructive hover:text-destructive"
+                  disabled={decidingId === b.id}
+                  onClick={() => handleDecision(b, 'decline')}
+                >
+                  <XCircle className="h-3.5 w-3.5" /> Decline
+                </Button>
+              </>
+            )}
             {canJoin && (
               <Button size="sm" variant="hero" className="h-8" onClick={() => handleJoin(b.googleMeetLink)}>
                 <Video className="h-3.5 w-3.5" /> Join
@@ -379,6 +437,13 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
               </Button>
             )}
           </div>
+        )}
+        {!preview && isPendingConfirm && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            {isStudent
+              ? 'Waiting for the teacher to accept this booking. Your payment is held, and fully refunded if they decline or don’t confirm before the class starts.'
+              : 'This student booked and paid. Accept to confirm the class and send a Meet link, or decline to refund them in full.'}
+          </p>
         )}
         {!preview && !b.dispute && !b.settlementOutcome && (!isStudent && b.teacherMarkedAbsent) && (
           <p className="mt-2 text-xs text-muted-foreground">
