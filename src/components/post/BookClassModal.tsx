@@ -148,7 +148,11 @@ const BookClassModal = ({ post, open, onOpenChange, onBooked }: BookClassModalPr
       const payData = await pay.json();
       if (!pay.ok) throw new Error(payData.error || "Payment failed");
 
-      toast({ title: "Class booked", description: "It's in your upcoming classes." });
+      toast(
+        payData.awaitingConfirmation
+          ? { title: "Booking sent for confirmation", description: `You've paid and ${teacher} needs to accept it. You'll be refunded in full if they can't take it.` }
+          : { title: "Class booked", description: "It's in your upcoming classes." }
+      );
       onOpenChange(false);
       onBooked?.();
     } catch (err: unknown) {

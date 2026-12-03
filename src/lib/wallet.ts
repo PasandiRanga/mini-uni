@@ -752,7 +752,16 @@ export async function abandonTopUp(transactionId: string, userId: string) {
  *
  * The teacher's escrow is credited exactly as it would be for a card payment.
  */
-export async function payBookingFromWallet(userId: string, bookingId: string, origin?: string) {
+export async function payBookingFromWallet(
+  userId: string,
+  bookingId: string,
+  origin?: string,
+  opts?: { awaitTeacherConfirmation?: boolean },
+) {
+  // A direct booking of a teacher's class is paid up front but held until the
+  // teacher accepts it: the money is escrowed and the booking lands in
+  // PENDING_CONFIRMATION instead of CONFIRMED, with no Meet link yet.
+  const awaitConfirm = opts?.awaitTeacherConfirmation === true;
   const booking = await prisma.booking.findUnique({
     where: { id: bookingId },
     include: { payment: true },
@@ -812,7 +821,7 @@ export async function payBookingFromWallet(userId: string, bookingId: string, or
 
       await tx.booking.update({
         where: { id: booking.id },
-        data: { status: "CONFIRMED" },
+        data: { status: awaitConfirm ? "PENDING_CONFIRMATION" : "CONFIRMED" },
       });
     });
   } catch (err) {
@@ -822,8 +831,28 @@ export async function payBookingFromWallet(userId: string, bookingId: string, or
     throw err;
   }
 
-  // Hold the money in the teacher's wallet until the class is over.
+  // Hold the money in the teacher's wallet until the class is over (or until a
+  // declined/expired booking refunds it).
   await creditBookingToWallet(booking.id);
+
+  // Paid, but the teacher still has to accept it before it's a real class.
+  if (awaitConfirm) {
+    await createNotification({
+      userId: booking.studentId,
+      type: "PAYMENT_SUCCESS",
+      title: "Payment held",
+      message: "You've paid for the class. It's confirmed once the teacher accepts it : you'll be refunded in full if they can't take it.",
+      metadata: { bookingId: booking.id },
+    });
+    await createNotification({
+      userId: booking.teacherId,
+      type: "INQUIRY_RECEIVED",
+      title: "A booking needs your confirmation",
+      message: "A student booked and paid for one of your classes. Accept it to confirm the class, or decline to refund them.",
+      metadata: { bookingId: booking.id },
+    });
+    return { paid: true, amount, currency, awaitingConfirmation: true };
+  }
 
   await createNotification({
     userId: booking.studentId,
@@ -846,7 +875,7 @@ export async function payBookingFromWallet(userId: string, bookingId: string, or
   // Email both sides that the class is booked. Best-effort.
   await emailBookingConfirmation(booking.id, origin);
 
-  return { paid: true, amount, currency };
+  return { paid: true, amount, currency, awaitingConfirmation: false };
 }
 
 /**

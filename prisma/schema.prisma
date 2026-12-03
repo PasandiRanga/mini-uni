@@ -54,6 +54,7 @@ enum TimeSlotStatus {
 enum BookingStatus {
   PENDING_PAYMENT
   PAYMENT_COMPLETED
+  PENDING_CONFIRMATION // paid and held in escrow, waiting for the teacher to accept the booking
   CONFIRMED
   IN_PROGRESS
   COMPLETED

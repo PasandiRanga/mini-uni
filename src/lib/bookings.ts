@@ -1,13 +1,18 @@
 import prisma from "./prisma";
-import { refundBookingToStudent, settleDueBookings } from "./wallet";
+import { refundBookingToStudent, settleDueBookings, createMeetLinkForBooking, emailBookingConfirmation } from "./wallet";
 import { releaseSeat } from "./seats";
+import { createNotification } from "./notifications";
 import { DISPUTE_WINDOW_HOURS } from "./disputeReasons";
 import { Prisma } from "@prisma/client";
 
 /** Bookings that still hold a seat and haven't happened yet. */
-export const OPEN_BOOKING_STATUSES = ["PENDING_PAYMENT", "PAYMENT_COMPLETED", "CONFIRMED"] as const;
+export const OPEN_BOOKING_STATUSES = ["PENDING_PAYMENT", "PAYMENT_COMPLETED", "PENDING_CONFIRMATION", "CONFIRMED"] as const;
 
-/** Paid bookings that become COMPLETED once their class has ended. */
+/**
+ * Paid bookings that become COMPLETED once their class has ended. Note this
+ * excludes PENDING_CONFIRMATION: a booking the teacher never accepted must be
+ * refunded, not completed and paid out.
+ */
 const PAID_BOOKING_STATUSES = ["PAYMENT_COMPLETED", "CONFIRMED", "IN_PROGRESS"] as const;
 
 /**
@@ -25,9 +30,13 @@ export async function cancelBooking(bookingId: string, reason?: string, cancelle
   const cutoff = booking.timeSlot.startTime.getTime() - (60 * 60 * 1000);
   if (Date.now() > cutoff) throw new Error("TOO_LATE_TO_CANCEL");
 
+  // A booking the teacher hasn't accepted yet was never a confirmed class, so
+  // cancelling it (by either side) is a full refund with no cancellation fee.
+  const whoPaysFee = booking.status === "PENDING_CONFIRMATION" ? undefined : cancelledByUserId;
+
   // Refund first: if the money has already cleared into the teacher's
   // earnings there is nothing to reverse, and the booking stays as it is.
-  const refund = await refundBookingToStudent(bookingId, reason, cancelledByUserId);
+  const refund = await refundBookingToStudent(bookingId, reason, whoPaysFee);
 
   // Cancel and give the seat back together, so a group slot's seat count
   // never disagrees with its bookings.
@@ -49,6 +58,93 @@ export async function cancelBooking(bookingId: string, reason?: string, cancelle
     refunded: refund.refunded,
     cancellationFee: refund.cancellationFee,
   };
+}
+
+/**
+ * A directly-booked class is paid and held in PENDING_CONFIRMATION until the
+ * teacher accepts it. The teacher accepting turns it into a real upcoming
+ * class: it's confirmed, gets a Google Meet link, and both sides are told.
+ * Throws NOT_FOUND / FORBIDDEN / NOT_PENDING when it can't be accepted.
+ */
+export async function acceptPendingBooking(bookingId: string, teacherId: string, origin?: string) {
+  const booking = await prisma.booking.findUnique({
+    where: { id: bookingId },
+    select: { id: true, teacherId: true, studentId: true, status: true },
+  });
+  if (!booking) throw new Error("NOT_FOUND");
+  if (booking.teacherId !== teacherId) throw new Error("FORBIDDEN");
+  if (booking.status !== "PENDING_CONFIRMATION") throw new Error("NOT_PENDING");
+
+  await prisma.booking.update({ where: { id: bookingId }, data: { status: "CONFIRMED" } });
+
+  // Meet link + calendar now that it's a real class (best-effort, never throws).
+  await createMeetLinkForBooking(bookingId);
+
+  await createNotification({
+    userId: booking.studentId,
+    type: "BOOKING_CONFIRMED",
+    title: "Your class is confirmed",
+    message: "The teacher accepted your booking : it's now a confirmed upcoming class. Find it in My Classes.",
+    metadata: { bookingId },
+  });
+  await createNotification({
+    userId: booking.teacherId,
+    type: "BOOKING_CONFIRMED",
+    title: "Booking confirmed",
+    message: "You accepted the booking : it's now on your schedule.",
+    metadata: { bookingId },
+  });
+
+  // Best-effort "class is booked" emails to both sides.
+  await emailBookingConfirmation(bookingId, origin);
+
+  return { confirmed: true };
+}
+
+/**
+ * Refunds a paid-but-unconfirmed booking in full (no fee), cancels it and gives
+ * the seat back. Shared by a teacher declining and by the auto-expiry when a
+ * booking is still unconfirmed at class start. Safe to run more than once.
+ */
+async function refundUnconfirmedBooking(bookingId: string, reason: string) {
+  await refundBookingToStudent(bookingId, reason); // no canceller => full refund
+
+  await prisma.$transaction(async (tx) => {
+    const b = await tx.booking.findUnique({ where: { id: bookingId }, select: { timeSlotId: true, status: true } });
+    if (!b || b.status === "CANCELLED") return;
+    await tx.booking.update({
+      where: { id: bookingId },
+      data: { status: "CANCELLED", cancelledAt: new Date(), cancellationReason: reason },
+    });
+    await releaseSeat(tx, b.timeSlotId);
+  });
+}
+
+/**
+ * The teacher declines a pending booking: the student is refunded in full (no
+ * fee, since the class was never confirmed), the booking is cancelled and the
+ * seat freed. Throws NOT_FOUND / FORBIDDEN / NOT_PENDING when it doesn't apply.
+ */
+export async function declinePendingBooking(bookingId: string, teacherId: string, reason?: string) {
+  const booking = await prisma.booking.findUnique({
+    where: { id: bookingId },
+    select: { id: true, teacherId: true, studentId: true, status: true },
+  });
+  if (!booking) throw new Error("NOT_FOUND");
+  if (booking.teacherId !== teacherId) throw new Error("FORBIDDEN");
+  if (booking.status !== "PENDING_CONFIRMATION") throw new Error("NOT_PENDING");
+
+  await refundUnconfirmedBooking(bookingId, reason || "The teacher couldn't take this class");
+
+  await createNotification({
+    userId: booking.studentId,
+    type: "BOOKING_CANCELLED",
+    title: "Booking declined : refunded",
+    message: "The teacher couldn't take this class, so your payment has been fully refunded to your wallet.",
+    metadata: { bookingId },
+  });
+
+  return { declined: true };
 }
 
 /**
@@ -99,6 +195,27 @@ export async function settleFinishedBookings(who?: { teacherId: string } | { stu
     where: { ...scope, status: "PENDING_PAYMENT", timeSlot: { startTime: { lte: now } } },
     data: { status: "CANCELLED", cancelledAt: now, cancellationReason: "Not paid before the class started" },
   });
+
+  // Paid but the teacher never accepted it before the class started: refund the
+  // student in full and free the seat. One at a time, so each gets its reversal.
+  const unconfirmed = await prisma.booking.findMany({
+    where: { ...scope, status: "PENDING_CONFIRMATION", timeSlot: { startTime: { lte: now } } },
+    select: { id: true, studentId: true },
+  });
+  for (const b of unconfirmed) {
+    try {
+      await refundUnconfirmedBooking(b.id, "The teacher didn't confirm before the class started");
+      await createNotification({
+        userId: b.studentId,
+        type: "BOOKING_CANCELLED",
+        title: "Booking not confirmed : refunded",
+        message: "The teacher didn't confirm your booking in time, so your payment has been fully refunded to your wallet.",
+        metadata: { bookingId: b.id },
+      });
+    } catch (err) {
+      console.error("Couldn't auto-refund an unconfirmed booking:", err);
+    }
+  }
 }
 
 /**

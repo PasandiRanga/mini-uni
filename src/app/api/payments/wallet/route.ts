@@ -16,7 +16,11 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: "bookingId is required" }, { status: 400 });
         }
 
-        const result = await payBookingFromWallet(session.sub, bookingId, new URL(request.url).origin);
+        // Paying for a directly-booked class holds the money and waits for the
+        // teacher to accept it, rather than confirming the class outright.
+        const result = await payBookingFromWallet(session.sub, bookingId, new URL(request.url).origin, {
+            awaitTeacherConfirmation: true,
+        });
         return NextResponse.json({ success: true, ...result });
     } catch (error: any) {
         const known: Record<string, { error: string; status: number }> = {
