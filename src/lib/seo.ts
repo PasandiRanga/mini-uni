@@ -6,7 +6,7 @@
  * (apex vs. www must be consistent — pick one and 301 the other), otherwise it
  * falls back to the apex domain.
  */
-export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://miniuni.lk").replace(/\/$/, "");
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.miniuni.lk").replace(/\/$/, "");
 
 export const SITE_NAME = "MiniUni";
 
