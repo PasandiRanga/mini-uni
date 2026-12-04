@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Check, ChevronsUpDown, Lock, Plus, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -38,6 +38,28 @@ export function SuggestInput({
   const allOptions = sections.flatMap((g) => g.options);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const wheelCleanup = useRef<(() => void) | undefined>(undefined);
+
+  // The dropdown is portaled, so when it opens inside a scroll-locked dialog
+  // (react-remove-scroll), the browser blocks wheel/trackpad scrolling on it —
+  // only the scrollbar works. Drive the scroll ourselves so two-finger scroll
+  // works everywhere; preventing default avoids double-scrolling when unlocked.
+  // A callback ref (not an effect) because Radix mounts this list in a later
+  // commit than the open state change, so an effect would see a null ref.
+  const listRef = useCallback((el: HTMLDivElement | null) => {
+    wheelCleanup.current?.();
+    wheelCleanup.current = undefined;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      const atTop = el.scrollTop <= 0;
+      const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight;
+      if ((e.deltaY < 0 && atTop) || (e.deltaY > 0 && atBottom)) return;
+      el.scrollTop += e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? el.clientHeight : 1);
+      e.preventDefault();
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    wheelCleanup.current = () => el.removeEventListener("wheel", onWheel);
+  }, []);
 
   const typed = query.trim();
   const matchesOption = allOptions.some((o) => o.toLowerCase() === typed.toLowerCase());
@@ -118,7 +140,7 @@ export function SuggestInput({
               }
             }}
           />
-          <CommandList>
+          <CommandList ref={listRef}>
             <CommandEmpty>Type to add your own.</CommandEmpty>
             {sections.map((group) => (
               <CommandGroup key={group.label} heading={group.label || undefined}>
