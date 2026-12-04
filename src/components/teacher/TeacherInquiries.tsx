@@ -1,12 +1,22 @@
 'use client';
 
 import { useCallback, useEffect, useState } from "react";
-import { formatDistanceToNow } from "date-fns";
+import { formatDistanceToNow, format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
-import { Inbox, Loader2, MessageSquare, RefreshCw, Send, X } from "lucide-react";
+import { formatMoney } from "@/lib/currency";
+import { Inbox, Loader2, MessageSquare, RefreshCw, Send, X, Check, Calendar, Clock } from "lucide-react";
+
+interface Booking {
+  id: string;
+  status?: string;
+  classType?: string;
+  fee?: number | string | null;
+  cancellationReason?: string | null;
+  timeSlot?: { startTime?: string; endTime?: string } | null;
+}
 
 interface Inquiry {
   id: string;
@@ -15,7 +25,8 @@ interface Inquiry {
   createdAt: string;
   sender?: { firstName?: string; lastName?: string };
   receiver?: { firstName?: string; lastName?: string };
-  post?: { id?: string; title?: string; subject?: string };
+  post?: { id?: string; title?: string; subject?: string; type?: string };
+  booking?: Booking | null;
 }
 
 type Box = "received" | "sent";
@@ -91,6 +102,38 @@ const TeacherInquiries = () => {
     }
   };
 
+  // A student's request to join/book a class from a post: actionable here.
+  const isRequest = (inq: Inquiry) => !!inq.booking && inq.post?.type === "TEACHER_OFFERING";
+
+  const [actingId, setActingId] = useState<string | null>(null);
+  const [rejectingId, setRejectingId] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+
+  const decideRequest = async (inq: Inquiry, action: "accept" | "decline") => {
+    if (!inq.booking?.id) return;
+    setActingId(inq.id);
+    try {
+      const res = await fetch(`/api/bookings/${inq.booking.id}/${action}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(action === "decline" ? { reason: reason.trim() || undefined } : {}),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Action failed");
+      toast(
+        action === "accept"
+          ? { title: "Request accepted", description: "The student has been asked to pay. It's confirmed once they do." }
+          : { title: "Request declined", description: "The slot is free again. The student wasn't charged." }
+      );
+      setRejectingId(null);
+      setReason("");
+      fetchInquiries();
+    } catch (err: unknown) {
+      toast({ title: "Error", description: err instanceof Error ? err.message : "Try again", variant: "destructive" });
+    } finally {
+      setActingId(null);
+    }
+  };
+
   const items = box === "received" ? received : sent;
 
   return (
@@ -149,6 +192,14 @@ const TeacherInquiries = () => {
               const person = nameOf(box === "received" ? inq.sender : inq.receiver);
               const initials = person.split(" ").map((n) => n[0]).slice(0, 2).join("").toUpperCase() || "S";
               const status = (inq.status || "PENDING").toUpperCase();
+              const req = isRequest(inq);
+              const bStatus = (inq.booking?.status || "").toUpperCase();
+              const start = inq.booking?.timeSlot?.startTime ? new Date(inq.booking.timeSlot.startTime) : null;
+              const reqLabel =
+                bStatus === "PENDING_CONFIRMATION" ? "New request"
+                  : bStatus === "PENDING_PAYMENT" ? "Accepted · awaiting payment"
+                    : bStatus === "CANCELLED" ? (status === "REJECTED" ? "Declined" : "Withdrawn")
+                      : "Booked";
               return (
                 <div key={inq.id} className="flex items-start gap-4 rounded-2xl border border-border/70 bg-background/40 p-4">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full gradient-hero text-sm font-semibold text-primary-foreground">
@@ -157,16 +208,78 @@ const TeacherInquiries = () => {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="font-medium">{box === "sent" ? `To ${person}` : person}</p>
-                      <Badge className={`rounded-full ${statusClasses(status)}`}>{statusLabel(status, box)}</Badge>
+                      <Badge className={`rounded-full ${statusClasses(status)}`}>{req ? reqLabel : statusLabel(status, box)}</Badge>
                     </div>
                     <p className="text-xs text-muted-foreground">
                       {box === "sent" ? "Request: " : ""}
                       {inq.post?.title || inq.post?.subject || "Class"}
                     </p>
-                    {inq.message && <p className="mt-1.5 line-clamp-3 whitespace-pre-wrap text-sm text-muted-foreground">{inq.message}</p>}
+                    {req ? (
+                      <p className="mt-1.5 text-sm text-muted-foreground">
+                        Wants to {inq.booking?.classType === "GROUP" ? "join" : "book"} this class.
+                      </p>
+                    ) : inq.message ? (
+                      <p className="mt-1.5 line-clamp-3 whitespace-pre-wrap text-sm text-muted-foreground">{inq.message}</p>
+                    ) : null}
                     <p className="mt-1 text-xs text-muted-foreground">
                       {inq.createdAt ? formatDistanceToNow(new Date(inq.createdAt), { addSuffix: true }) : ""}
                     </p>
+
+                    {/* A class request from a post: its time/price + accept/reject */}
+                    {req && (
+                      <>
+                        {start && (
+                          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-border/70 bg-muted/30 p-3 text-sm">
+                            <span className="flex items-center gap-1.5"><Calendar className="h-3.5 w-3.5 text-primary" />{format(start, "EEE, MMM d")}</span>
+                            <span className="flex items-center gap-1.5"><Clock className="h-3.5 w-3.5 text-primary" />{format(start, "h:mm a")}{inq.booking?.timeSlot?.endTime ? `–${format(new Date(inq.booking.timeSlot.endTime), "h:mm a")}` : ""}</span>
+                            {inq.booking?.fee != null && <span className="font-semibold">{formatMoney(Number(inq.booking.fee), user?.currency)}</span>}
+                          </div>
+                        )}
+
+                        {bStatus === "PENDING_CONFIRMATION" && rejectingId !== inq.id && (
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            <Button size="sm" onClick={() => decideRequest(inq, "accept")} disabled={actingId === inq.id} className="gap-1.5">
+                              {actingId === inq.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+                              Accept
+                            </Button>
+                            <Button size="sm" variant="outline" onClick={() => { setRejectingId(inq.id); setReason(""); }} disabled={actingId === inq.id} className="gap-1.5 text-destructive">
+                              <X className="h-4 w-4" /> Reject
+                            </Button>
+                          </div>
+                        )}
+
+                        {bStatus === "PENDING_CONFIRMATION" && rejectingId === inq.id && (
+                          <div className="mt-3 space-y-2">
+                            <textarea
+                              value={reason}
+                              onChange={(e) => setReason(e.target.value)}
+                              placeholder="Reason for declining (optional) — the student will see this."
+                              rows={2}
+                              className="w-full resize-none rounded-xl border border-border/70 bg-background px-3 py-2 text-sm focus:border-primary focus:outline-none"
+                            />
+                            <div className="flex flex-wrap gap-2">
+                              <Button size="sm" variant="outline" onClick={() => decideRequest(inq, "decline")} disabled={actingId === inq.id} className="gap-1.5 text-destructive">
+                                {actingId === inq.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />}
+                                Confirm reject
+                              </Button>
+                              <Button size="sm" variant="ghost" onClick={() => { setRejectingId(null); setReason(""); }} disabled={actingId === inq.id}>
+                                Back
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+
+                        {bStatus === "PENDING_PAYMENT" && (
+                          <p className="mt-2 text-sm text-success">Accepted. Waiting for {person} to pay — it&apos;s confirmed on your schedule once they do.</p>
+                        )}
+                        {["CONFIRMED", "IN_PROGRESS", "COMPLETED"].includes(bStatus) && (
+                          <p className="mt-2 text-sm text-success">Paid and confirmed. Find it in My Classes.</p>
+                        )}
+                        {bStatus === "CANCELLED" && status === "REJECTED" && inq.booking?.cancellationReason && (
+                          <p className="mt-2 text-sm text-muted-foreground">You declined: {inq.booking.cancellationReason}</p>
+                        )}
+                      </>
+                    )}
 
                     {box === "sent" && status === "ACCEPTED" && (
                       <p className="mt-2 text-sm text-success">

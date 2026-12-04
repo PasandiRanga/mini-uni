@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getSessionFromRequest } from "@/lib/auth";
 import { SeatError, bookableClassTypes, claimSeat, feeFor, seatErrorMessage } from "@/lib/seats";
+import { createNotification } from "@/lib/notifications";
 import type { ClassType } from "@prisma/client";
 
 /**
@@ -78,15 +79,15 @@ export async function POST(request: Request) {
       // Locks the slot, so a concurrent booking can't take the same seat.
       await claimSeat(tx, { slotId: slot.id, studentId: user.id, classType, post });
 
-      // Kept ACCEPTED (not PENDING) so this synthetic inquiry stays out of the
-      // teacher's Inquiries inbox: the booking request card is the real surface.
+      // PENDING: the teacher accepts or rejects it from their Inquiries inbox
+      // (or My Classes). The status tracks the booking from here on.
       const inquiry = await tx.inquiry.create({
         data: {
           postId: post.id,
           senderId: user.id,
           receiverId: post.userId,
           message: "Requested from the class post.",
-          status: "ACCEPTED",
+          status: "PENDING",
           timeSlots: { connect: { id: slot.id } },
         },
       });
@@ -103,6 +104,16 @@ export async function POST(request: Request) {
           fee: feeFor(post, classType),
         },
       });
+    });
+
+    // Tell the teacher a student wants in, so they can accept or reject it.
+    const classTitle = post.title || post.subject || "your class";
+    await createNotification({
+      userId: post.userId,
+      type: "INQUIRY_RECEIVED",
+      title: "New class request",
+      message: `A student wants to ${classType === "GROUP" ? "join" : "book"} "${classTitle}". Accept it to ask them to pay, or decline. Find it in Inquiries or My Classes.`,
+      metadata: { bookingId: booking.id },
     });
 
     return NextResponse.json({ bookingId: booking.id, fee: booking.fee, classType }, { status: 201 });

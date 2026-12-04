@@ -286,14 +286,16 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
   };
 
   const [decidingId, setDecidingId] = useState<string | null>(null);
+  const [toDecline, setToDecline] = useState<Booking | null>(null);
+  const [declineReason, setDeclineReason] = useState('');
 
-  const handleDecision = async (b: Booking, action: 'accept' | 'decline') => {
+  const handleDecision = async (b: Booking, action: 'accept' | 'decline', reason?: string) => {
     setDecidingId(b.id);
     try {
       const res = await fetch(`/api/bookings/${b.id}/${action}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({}),
+        body: JSON.stringify(action === 'decline' ? { reason: reason?.trim() || undefined } : {}),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || 'Could not update the booking');
@@ -302,6 +304,8 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
           ? { title: 'Request accepted', description: 'The student has been asked to pay. The class is confirmed on your schedule once they do.' }
           : { title: 'Request declined', description: 'The slot is free again. The student wasn’t charged.' }
       );
+      setToDecline(null);
+      setDeclineReason('');
       fetchBookings();
     } catch (err: any) {
       toast({ title: "Couldn't update", description: err?.message || 'Try again', variant: 'destructive' });
@@ -402,7 +406,7 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
                   variant="ghost"
                   className="h-8 text-destructive hover:text-destructive"
                   disabled={decidingId === b.id}
-                  onClick={() => handleDecision(b, 'decline')}
+                  onClick={() => { setDeclineReason(''); setToDecline(b); }}
                 >
                   <XCircle className="h-3.5 w-3.5" /> Decline
                 </Button>
@@ -626,6 +630,35 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
             >
               {absentId && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Report no-show
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={!!toDecline} onOpenChange={(o) => { if (!o && decidingId !== toDecline?.id) { setToDecline(null); setDeclineReason(''); } }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Decline this request?</AlertDialogTitle>
+            <AlertDialogDescription>
+              The time slot is freed up and the student is told. Nothing was charged, so there is nothing to refund.
+              You can add a reason (optional) — the student will see it.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <textarea
+            value={declineReason}
+            onChange={(e) => setDeclineReason(e.target.value)}
+            placeholder="Reason for declining (optional)"
+            rows={3}
+            className="w-full resize-none rounded-xl border border-border/70 bg-background px-3 py-2 text-sm focus:border-primary focus:outline-none"
+          />
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={decidingId === toDecline?.id}>Back</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => { e.preventDefault(); if (toDecline) handleDecision(toDecline, 'decline', declineReason); }}
+              disabled={decidingId === toDecline?.id}
+            >
+              {decidingId === toDecline?.id && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Decline request
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

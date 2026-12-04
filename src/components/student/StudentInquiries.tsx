@@ -23,6 +23,14 @@ interface Inquiry {
   sender?: { id?: string; firstName?: string; lastName?: string };
   receiver?: { id?: string; firstName?: string; lastName?: string };
   post?: { id?: string; title?: string; subject?: string; type?: string };
+  booking?: {
+    id: string;
+    status?: string;
+    classType?: string;
+    fee?: number | string | null;
+    cancellationReason?: string | null;
+    timeSlot?: { startTime?: string; endTime?: string } | null;
+  } | null;
 }
 
 type Box = "received" | "sent";
@@ -142,6 +150,25 @@ const StudentInquiries = () => {
     }
   };
 
+  // Withdraw a class request the teacher hasn't accepted yet (frees the slot).
+  const cancelRequest = async (bookingId: string) => {
+    setBusyId(bookingId);
+    try {
+      const res = await fetch(`/api/bookings/${bookingId}/cancel`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Couldn't cancel");
+      toast({ title: "Request withdrawn", description: "The time slot is free again. You weren't charged." });
+      load();
+    } catch (e: any) {
+      toast({ title: "Error", description: e?.message || "Try again", variant: "destructive" });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   // A response the teacher withdrew is no longer the student's to act on.
   const visibleReceived = received.filter(
     (i) => !(i.post?.type === "STUDENT_REQUEST" && (i.status || "").toUpperCase() === "CANCELLED")
@@ -213,6 +240,15 @@ const StudentInquiries = () => {
               const teacherHref = inq.sender?.id ? `/teachers/${inq.sender.id}` : null;
               const hasOffer = isTeacherResponse && inq.proposedFee != null && !!inq.proposedStartTime;
               const offerStart = inq.proposedStartTime ? new Date(inq.proposedStartTime) : null;
+              // A class request this student sent from a teacher's post.
+              const req = !isReceived && !!inq.booking && inq.post?.type === "TEACHER_OFFERING";
+              const bStatus = (inq.booking?.status || "").toUpperCase();
+              const bStart = inq.booking?.timeSlot?.startTime ? new Date(inq.booking.timeSlot.startTime) : null;
+              const reqLabel =
+                bStatus === "PENDING_CONFIRMATION" ? "Awaiting teacher"
+                  : bStatus === "PENDING_PAYMENT" ? "Accepted · pay now"
+                    : bStatus === "CANCELLED" ? (status === "REJECTED" ? "Declined" : "Withdrawn")
+                      : "Booked";
               return (
                 <div key={inq.id} className="flex items-start gap-4 rounded-2xl border border-border/70 bg-background/40 p-4">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full gradient-hero text-sm font-semibold text-primary-foreground">
@@ -226,20 +262,62 @@ const StudentInquiries = () => {
                           <GraduationCap className="h-3 w-3" /> Teacher
                         </span>
                       )}
-                      <Badge className={`rounded-full ${statusClasses(status)}`}>{statusLabel(status, isReceived)}</Badge>
+                      <Badge className={`rounded-full ${req ? statusClasses(bStatus === "PENDING_PAYMENT" ? "ACCEPTED" : bStatus === "CANCELLED" ? (status === "REJECTED" ? "REJECTED" : "CANCELLED") : "PENDING") : statusClasses(status)}`}>{req ? reqLabel : statusLabel(status, isReceived)}</Badge>
                     </div>
                     <p className="text-xs text-muted-foreground">
                       {isTeacherResponse ? "Responded to: " : ""}
                       {inq.post?.title || inq.post?.subject || "Class"}
                     </p>
-                    {inq.message && (
+                    {req ? (
+                      <p className="mt-1.5 text-sm text-muted-foreground">
+                        You asked to {inq.booking?.classType === "GROUP" ? "join" : "book"} this class.
+                      </p>
+                    ) : inq.message ? (
                       <p className={`mt-1.5 text-sm text-muted-foreground ${isTeacherResponse ? "whitespace-pre-wrap break-words" : "line-clamp-2"}`}>
                         {inq.message}
                       </p>
-                    )}
+                    ) : null}
                     <p className="mt-1 text-xs text-muted-foreground">
                       {inq.createdAt ? formatDistanceToNow(new Date(inq.createdAt), { addSuffix: true }) : ""}
                     </p>
+
+                    {/* A class request this student sent: its state + next step */}
+                    {req && (
+                      <>
+                        {bStart && (
+                          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-border/70 bg-muted/30 p-3 text-sm">
+                            <span className="flex items-center gap-1.5"><Calendar className="h-3.5 w-3.5 text-primary" />{format(bStart, "EEE, MMM d")}</span>
+                            <span className="flex items-center gap-1.5"><Clock className="h-3.5 w-3.5 text-primary" />{format(bStart, "h:mm a")}{inq.booking?.timeSlot?.endTime ? `–${format(new Date(inq.booking.timeSlot.endTime), "h:mm a")}` : ""}</span>
+                            {inq.booking?.fee != null && <span className="font-semibold">{formatMoney(Number(inq.booking.fee), user?.currency)}</span>}
+                          </div>
+                        )}
+                        {bStatus === "PENDING_CONFIRMATION" && (
+                          <div className="mt-3 flex flex-wrap items-center gap-3">
+                            <p className="text-sm text-muted-foreground">Waiting for the teacher to accept. Nothing is charged yet.</p>
+                            <Button size="sm" variant="outline" onClick={() => inq.booking && cancelRequest(inq.booking.id)} disabled={busyId === inq.booking?.id} className="gap-1.5 text-destructive">
+                              {busyId === inq.booking?.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />}
+                              Cancel request
+                            </Button>
+                          </div>
+                        )}
+                        {bStatus === "PENDING_PAYMENT" && (
+                          <div className="mt-3 flex flex-wrap items-center gap-3">
+                            <p className="text-sm text-success">Accepted! Pay to confirm the class.</p>
+                            <Button size="sm" variant="hero" asChild>
+                              <Link href="/student/dashboard?tab=classes">Pay in My Classes</Link>
+                            </Button>
+                          </div>
+                        )}
+                        {["CONFIRMED", "IN_PROGRESS", "COMPLETED"].includes(bStatus) && (
+                          <p className="mt-2 text-sm text-success">Paid and confirmed. Find it in My Classes.</p>
+                        )}
+                        {bStatus === "CANCELLED" && status === "REJECTED" && (
+                          <p className="mt-2 text-sm text-muted-foreground">
+                            The teacher declined this request.{inq.booking?.cancellationReason ? ` Reason: ${inq.booking.cancellationReason}` : ""}
+                          </p>
+                        )}
+                      </>
+                    )}
 
                     {/* The teacher's priced, timed offer */}
                     {hasOffer && offerStart && (
@@ -269,13 +347,13 @@ const StudentInquiries = () => {
                       </div>
                     )}
 
-                    {/* Sent + accepted → nudge to book */}
-                    {!isReceived && status === "ACCEPTED" && (
+                    {/* Sent + accepted → nudge to book (legacy non-request inquiries only) */}
+                    {!isReceived && !req && status === "ACCEPTED" && (
                       <p className="mt-2 text-sm text-success">Accepted - you can now book this class.</p>
                     )}
 
                     {/* Actions */}
-                    {status === "PENDING" && (
+                    {!req && status === "PENDING" && (
                       <div className="mt-3 flex flex-wrap gap-2">
                         {isReceived ? (
                           <>
