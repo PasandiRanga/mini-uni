@@ -44,7 +44,7 @@ export const slotDateLabel = (slots?: Slot[]) => {
   const s = displaySlot(slots);
   if (!s) return null;
   const label = new Date(s.startTime).toLocaleString(undefined, {
-    month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+    month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true,
   });
   const more = Math.max(upcomingSlots(slots).length - 1, 0);
   return more > 0 ? `${label} (+${more} more)` : label;

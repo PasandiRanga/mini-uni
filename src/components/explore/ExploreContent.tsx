@@ -19,6 +19,8 @@ import PostActions from "@/components/post/PostActions";
 import PostDetail, { type DetailPost } from "@/components/post/PostDetail";
 import RespondDialog, { type RespondablePost } from "@/components/post/RespondDialog";
 import { useMyResponses } from "@/hooks/useMyResponses";
+import { useTeachers, teacherSearchTerm } from "@/hooks/useTeachers";
+import { TeacherCard } from "@/components/teacher/TeacherCard";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
   Check,
@@ -172,6 +174,25 @@ const ExploreContent: React.FC = () => {
       });
   }, [posts, searchQuery, selectedSubject, postType, grade, minPrice, maxPrice, classType]);
 
+  // The "Teachers" tab lists teacher people (not their posts), ordered by rating.
+  const { teachers, isLoading: isLoadingTeachers } = useTeachers();
+  const showTeachers = postType === "teachers";
+  const filteredTeachers = useMemo(() => {
+    return teachers.filter((t) => {
+      if (searchQuery) {
+        const hay = `${t.firstName} ${t.lastName} ${(t.subjects || []).join(" ")}`.toLowerCase();
+        if (!hay.includes(teacherSearchTerm(searchQuery))) return false;
+      }
+      // Free-text subject match: "maths" finds "Combined Mathematics".
+      if (selectedSubject !== ALL_SUBJECTS && !(t.subjects || []).some((s) => s.toLowerCase().includes(teacherSearchTerm(selectedSubject)))) return false;
+      if (grade && !(t.levels || []).some((l) => l.toLowerCase() === splitGrade(grade).level.toLowerCase())) return false;
+      if (minPrice != null && (t.startingPrice == null || t.startingPrice < minPrice)) return false;
+      if (maxPrice != null && (t.startingPrice == null || t.startingPrice > maxPrice)) return false;
+      return true;
+    });
+    // /api/teachers already returns the list rating-ordered, and filter keeps that order.
+  }, [teachers, searchQuery, selectedSubject, grade, minPrice, maxPrice]);
+
   return (
     <div className="pt-2">
       <div>
@@ -280,7 +301,7 @@ const ExploreContent: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className="space-y-2 lg:col-span-3">
+                    <div className={`space-y-2 lg:col-span-3 ${showTeachers ? "hidden" : ""}`}>
                       <label className="text-xs font-medium text-muted-foreground">Class type</label>
                       <div className="flex flex-wrap gap-2">
                         {Object.entries(CLASS_TYPE_LABELS).map(([value, label]) => {
@@ -324,10 +345,12 @@ const ExploreContent: React.FC = () => {
               </div>
 
               <div className="flex items-center gap-3">
-                <div className="flex rounded-full bg-muted p-1">
-                  <button onClick={() => setViewType('grid')} className={`rounded-full p-2 transition-all ${viewType === 'grid' ? 'bg-card shadow-soft text-primary' : 'text-muted-foreground'}`} title="Grid View"><LayoutGrid className="h-4 w-4" /></button>
-                  <button onClick={() => setViewType('compact')} className={`rounded-full p-2 transition-all ${viewType === 'compact' ? 'bg-card shadow-soft text-primary' : 'text-muted-foreground'}`} title="Compact View"><LayoutList className="h-4 w-4" /></button>
-                </div>
+                {!showTeachers && (
+                  <div className="flex rounded-full bg-muted p-1">
+                    <button onClick={() => setViewType('grid')} className={`rounded-full p-2 transition-all ${viewType === 'grid' ? 'bg-card shadow-soft text-primary' : 'text-muted-foreground'}`} title="Grid View"><LayoutGrid className="h-4 w-4" /></button>
+                    <button onClick={() => setViewType('compact')} className={`rounded-full p-2 transition-all ${viewType === 'compact' ? 'bg-card shadow-soft text-primary' : 'text-muted-foreground'}`} title="Compact View"><LayoutList className="h-4 w-4" /></button>
+                  </div>
+                )}
                 <Button variant="hero" className="gap-2 rounded-full shadow-card" disabled={teacherLocked} title={teacherLocked ? lockedHint : undefined} onClick={() => { if (isGuest) { toast({ title: 'Create an account', description: 'Please register or log in to create posts.' }); router.push('/auth'); return; } openCreatePost(); }}>
                   <Plus className="h-4 w-4" />
                   Create Post
@@ -335,6 +358,19 @@ const ExploreContent: React.FC = () => {
               </div>
             </div>
 
+            {showTeachers ? (
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {isLoadingTeachers && (
+                  <p className="col-span-full py-10 text-center text-muted-foreground">Loading teachers…</p>
+                )}
+                {!isLoadingTeachers && filteredTeachers.length === 0 && (
+                  <p className="col-span-full py-10 text-center text-muted-foreground">No teachers found matching your filters.</p>
+                )}
+                {filteredTeachers.map((t) => (
+                  <TeacherCard key={t.id} teacher={t} onView={() => router.push(`/teachers/${t.id}`)} />
+                ))}
+              </div>
+            ) : (
             <div className={
               viewType === 'grid'
                 ? "grid grid-cols-1 gap-6"
@@ -428,7 +464,7 @@ const ExploreContent: React.FC = () => {
                               <PostActions post={post} />
                               {isTeacherPost && (
                                 user?.role?.toUpperCase() === 'STUDENT' && user.id !== post.user?.id ? (
-                                  <Button size="sm" variant="hero" onClick={() => setBookPost(post as unknown as BookablePost)}>Book a class</Button>
+                                  <Button size="sm" variant="hero" onClick={() => setBookPost(post as unknown as BookablePost)}>Request class</Button>
                                 ) : (
                                   <Button size="sm" variant="hero" onClick={() => router.push(`/teachers/${post.user?.id}`)}>Contact Teacher</Button>
                                 )
@@ -501,7 +537,7 @@ const ExploreContent: React.FC = () => {
 
                           if (userRole === 'STUDENT' && postType === 'TEACHER_OFFERING') return (
                             <Button size="sm" variant="hero" className="h-8 px-3 text-xs" onClick={() => setBookPost(post as unknown as BookablePost)}>
-                              Book a class
+                              Request class
                             </Button>
                           );
 
@@ -523,6 +559,7 @@ const ExploreContent: React.FC = () => {
                 );
               })}
             </div>
+            )}
           </div>
         </div>
       </div>

@@ -11,7 +11,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Calendar, Clock, Video, User, CheckCircle, XCircle, ChevronRight, RefreshCw, Loader2, Star, Flag, MessageSquareReply, UserX } from 'lucide-react';
+import { Calendar, Clock, Video, User, CheckCircle, XCircle, ChevronRight, RefreshCw, Loader2, Star, Flag, MessageSquareReply, UserX, Wallet } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { formatMoney } from '@/lib/currency';
@@ -55,9 +55,9 @@ const VIEWS: {
   {
     id: 'upcoming',
     label: 'Upcoming',
-    statuses: ['PENDING_CONFIRMATION', 'CONFIRMED', 'IN_PROGRESS'],
+    statuses: ['PENDING_CONFIRMATION', 'PENDING_PAYMENT', 'CONFIRMED', 'IN_PROGRESS'],
     emptyIcon: Calendar,
-    emptyText: 'No upcoming classes yet. Confirmed classes appear here.',
+    emptyText: 'No upcoming classes yet. Requested and confirmed classes appear here.',
   },
   {
     id: 'completed',
@@ -253,6 +253,38 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
     }
   };
 
+  const [payingId, setPayingId] = useState<string | null>(null);
+
+  // The student pays for a request the teacher has accepted, confirming the class.
+  const handlePay = async (b: Booking) => {
+    setPayingId(b.id);
+    try {
+      const res = await fetch('/api/payments/wallet', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bookingId: b.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        if (/wallet balance/i.test(data?.error || '')) {
+          toast({
+            title: 'Not enough in your wallet',
+            description: 'Top up your wallet from the Wallet tab, then pay to confirm this class.',
+            variant: 'destructive',
+          });
+          return;
+        }
+        throw new Error(data?.error || 'Payment failed');
+      }
+      toast({ title: 'Class confirmed', description: `${formatMoney(Number(b.fee ?? 0), currency)} paid from your wallet. Your class is booked.` });
+      fetchBookings();
+    } catch (err: any) {
+      toast({ title: "Couldn't pay", description: err?.message || 'Try again', variant: 'destructive' });
+    } finally {
+      setPayingId(null);
+    }
+  };
+
   const [decidingId, setDecidingId] = useState<string | null>(null);
 
   const handleDecision = async (b: Booking, action: 'accept' | 'decline') => {
@@ -267,8 +299,8 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
       if (!res.ok) throw new Error(data?.error || 'Could not update the booking');
       toast(
         action === 'accept'
-          ? { title: 'Booking confirmed', description: 'The class is now on your schedule, with a Meet link if Google is connected.' }
-          : { title: 'Booking declined', description: 'The student has been fully refunded.' }
+          ? { title: 'Request accepted', description: 'The student has been asked to pay. The class is confirmed on your schedule once they do.' }
+          : { title: 'Request declined', description: 'The slot is free again. The student wasn’t charged.' }
       );
       fetchBookings();
     } catch (err: any) {
@@ -310,8 +342,11 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
     const canAnswer = !isStudent && !preview && b.dispute?.status === 'OPEN';
     const status = (b.status || '').toUpperCase();
     const isPendingConfirm = status === 'PENDING_CONFIRMATION';
-    // The teacher accepts or declines a paid booking that's waiting on them.
+    const isAwaitingPayment = status === 'PENDING_PAYMENT';
+    // The teacher accepts or declines a request that's waiting on them.
     const canDecide = !preview && !isStudent && isPendingConfirm;
+    // The student pays once the teacher has accepted the request.
+    const canPay = !preview && isStudent && isAwaitingPayment && isFuture;
     const canJoin = isFuture && !!b.googleMeetLink;
     const cancellationCutoff = start ? new Date(start.getTime() - 60 * 60 * 1000) : null;
     const canCancel = isFuture
@@ -324,7 +359,7 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
         (isStudent && ['CONFIRMED', 'PAYMENT_COMPLETED', 'PENDING_PAYMENT', 'PENDING_CONFIRMATION'].includes(status))
         || (!isStudent && ['CONFIRMED', 'PAYMENT_COMPLETED', 'PENDING_PAYMENT'].includes(status))
       );
-    const hasActions = canJoin || canCancel || canRate || canConfirm || canMarkAbsent || canReport || canAnswer || canDecide;
+    const hasActions = canJoin || canCancel || canRate || canConfirm || canMarkAbsent || canReport || canAnswer || canDecide || canPay;
 
     return (
       <div key={b.id} className="rounded-2xl border border-border/70 bg-background/40 p-4 transition-colors hover:bg-muted/40">
@@ -372,6 +407,18 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
                   <XCircle className="h-3.5 w-3.5" /> Decline
                 </Button>
               </>
+            )}
+            {canPay && (
+              <Button
+                size="sm"
+                variant="hero"
+                className="h-8"
+                disabled={payingId === b.id}
+                onClick={() => handlePay(b)}
+              >
+                {payingId === b.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wallet className="h-3.5 w-3.5" />}
+                Pay {formatMoney(Number(b.fee ?? 0), currency)}
+              </Button>
             )}
             {canJoin && (
               <Button size="sm" variant="hero" className="h-8" onClick={() => handleJoin(b.googleMeetLink)}>
@@ -441,8 +488,15 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
         {!preview && isPendingConfirm && (
           <p className="mt-2 text-xs text-muted-foreground">
             {isStudent
-              ? 'Waiting for the teacher to accept this booking. Your payment is held, and fully refunded if they decline or don’t confirm before the class starts.'
-              : 'This student booked and paid. Accept to confirm the class and send a Meet link, or decline to refund them in full.'}
+              ? 'Waiting for the teacher to accept your request. Nothing is charged yet — once they accept, pay here to confirm the class.'
+              : 'This student wants to take this class. Accept to hold it for them to pay, or decline to free the slot. No money moves until they pay.'}
+          </p>
+        )}
+        {!preview && isAwaitingPayment && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            {isStudent
+              ? 'The teacher accepted your request. Pay to confirm the class — your seat is held until then, and until the class starts at the latest.'
+              : 'You accepted this request. It’s confirmed and added to your schedule once the student pays.'}
           </p>
         )}
         {!preview && !b.dispute && !b.settlementOutcome && (!isStudent && b.teacherMarkedAbsent) && (
@@ -583,9 +637,11 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
             <AlertDialogTitle>Cancel this class?</AlertDialogTitle>
             <AlertDialogDescription>
               The time slot is freed up straight away
-              {user?.role === 'STUDENT'
-                ? `. A 10% cancellation fee (${toCancel?.fee != null ? formatMoney(Number(toCancel.fee) * 0.1, currency) : '10%'}) is kept, and the remaining amount goes back to your wallet.`
-                : `. The student is refunded in full, and a 10% cancellation fee (${toCancel?.fee != null ? formatMoney(Number(toCancel.fee) * 0.1, currency) : '10%'}) is deducted from your wallet.`}
+              {toCancel && ['PENDING_CONFIRMATION', 'PENDING_PAYMENT'].includes((toCancel.status || '').toUpperCase())
+                ? '. Nothing has been charged for this class, so there is nothing to refund.'
+                : user?.role === 'STUDENT'
+                  ? `. A 10% cancellation fee (${toCancel?.fee != null ? formatMoney(Number(toCancel.fee) * 0.1, currency) : '10%'}) is kept, and the remaining amount goes back to your wallet.`
+                  : `. The student is refunded in full, and a 10% cancellation fee (${toCancel?.fee != null ? formatMoney(Number(toCancel.fee) * 0.1, currency) : '10%'}) is deducted from your wallet.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

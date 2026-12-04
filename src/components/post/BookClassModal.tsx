@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { formatMoney } from "@/lib/currency";
-import { CalendarClock, Wallet, ShieldAlert, Loader2, Check, User, Users } from "lucide-react";
+import { CalendarClock, ShieldAlert, Loader2, Check, User, Users } from "lucide-react";
 
 interface Slot {
   id: string;
@@ -61,7 +61,6 @@ const BookClassModal = ({ post, open, onOpenChange, onBooked }: BookClassModalPr
   const capacity = Math.max(post?.maxStudents ?? 0, 2);
 
   const [slotId, setSlotId] = useState<string | null>(null);
-  const [balance, setBalance] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
 
   // Future slots that can still take this type: an individual class needs an
@@ -108,26 +107,21 @@ const BookClassModal = ({ post, open, onOpenChange, onBooked }: BookClassModalPr
     if (open) setSlotId(slots[0]?.id ?? null);
   }, [open, slots]);
 
-  useEffect(() => {
-    if (!open) return;
-    fetch("/api/wallets/me")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((w) => w && setBalance(Number(w.releasedBalance ?? 0)))
-      .catch(() => setBalance(null));
-  }, [open]);
-
   if (!post) return null;
 
   const fee = Number((classType === "GROUP" ? post.groupFee ?? post.fee : post.fee) ?? 0);
   const teacher = `${post.user?.firstName || ""} ${post.user?.lastName || ""}`.trim() || "Teacher";
-  const insufficient = balance !== null && balance < fee;
-  const shortfall = insufficient ? fee - (balance ?? 0) : 0;
 
-  const book = async () => {
+  // "join" for a shared class, "book" for a one-to-one one.
+  const isGroup = classType === "GROUP";
+  const requestVerb = isGroup ? "join" : "book";
+
+  const request = async () => {
     if (!slotId) return;
     setBusy(true);
     try {
-      // 1) Reserve the slot + create the booking.
+      // Send the request only — no payment. The teacher accepts first, then the
+      // student pays from My Classes to confirm the class.
       const res = await fetch("/api/bookings/direct", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -135,28 +129,18 @@ const BookClassModal = ({ post, open, onOpenChange, onBooked }: BookClassModalPr
       });
       const data = await res.json();
       if (!res.ok) {
-        if (data.error === "EMAIL_NOT_VERIFIED") throw new Error("Please verify your email before booking.");
-        throw new Error(data.error || "Couldn't book this class");
+        if (data.error === "EMAIL_NOT_VERIFIED") throw new Error("Please verify your email before requesting a class.");
+        throw new Error(data.error || "Couldn't send this request");
       }
 
-      // 2) Pay from wallet.
-      const pay = await fetch("/api/payments/wallet", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bookingId: data.bookingId }),
+      toast({
+        title: "Request sent",
+        description: `${teacher} will confirm your request. Once accepted, pay from My Classes to lock in the class.`,
       });
-      const payData = await pay.json();
-      if (!pay.ok) throw new Error(payData.error || "Payment failed");
-
-      toast(
-        payData.awaitingConfirmation
-          ? { title: "Booking sent for confirmation", description: `You've paid and ${teacher} needs to accept it. You'll be refunded in full if they can't take it.` }
-          : { title: "Class booked", description: "It's in your upcoming classes." }
-      );
       onOpenChange(false);
       onBooked?.();
     } catch (err: unknown) {
-      toast({ title: "Couldn't book", description: err instanceof Error ? err.message : "Try again", variant: "destructive" });
+      toast({ title: "Couldn't send request", description: err instanceof Error ? err.message : "Try again", variant: "destructive" });
     } finally {
       setBusy(false);
     }
@@ -166,7 +150,7 @@ const BookClassModal = ({ post, open, onOpenChange, onBooked }: BookClassModalPr
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>{post.title || post.subject || "Book a class"}</DialogTitle>
+          <DialogTitle>{post.title || post.subject || "Request a class"}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-5">
@@ -259,32 +243,26 @@ const BookClassModal = ({ post, open, onOpenChange, onBooked }: BookClassModalPr
             )}
           </div>
 
-          {/* Price + wallet */}
+          {/* Price + how it works */}
           <div className="space-y-1.5 rounded-2xl border border-border/70 bg-muted/30 p-4 text-sm">
             <div className="flex items-center justify-between">
               <span className="text-muted-foreground">Price{offered.length > 1 ? ` (${classType === "GROUP" ? "group seat" : "individual"})` : ""}</span>
               <span className="font-semibold">{formatMoney(fee, currency)}</span>
             </div>
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-muted-foreground"><Wallet className="h-3.5 w-3.5" /> Wallet balance</span>
-              <span className={insufficient ? "text-destructive" : ""}>{balance === null ? "…" : formatMoney(balance, currency)}</span>
-            </div>
+            <p className="text-xs text-muted-foreground">
+              You pay nothing now. Once {teacher} accepts, pay {formatMoney(fee, currency)} from My Classes to confirm the class.
+            </p>
           </div>
 
           {/* Gates + action */}
           {!emailVerified ? (
             <div className="flex items-center justify-between gap-3 rounded-xl border border-warning/40 bg-warning/[0.08] px-4 py-3 text-sm">
-              <span className="flex items-center gap-2 text-foreground"><ShieldAlert className="h-4 w-4 text-warning" /> Verify your email to book.</span>
+              <span className="flex items-center gap-2 text-foreground"><ShieldAlert className="h-4 w-4 text-warning" /> Verify your email to request a class.</span>
               <Button variant="warm" size="sm" asChild><Link href="/verify-email">Verify</Link></Button>
             </div>
-          ) : insufficient ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/30 px-4 py-3 text-sm">
-              <span className="text-muted-foreground">Top up {formatMoney(shortfall, currency)} to book this class.</span>
-              <Button variant="hero" size="sm" asChild><Link href="/student/dashboard?tab=wallet">Top up wallet</Link></Button>
-            </div>
           ) : (
-            <Button variant="hero" className="w-full" disabled={busy || !slotId} onClick={book}>
-              {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Booking…</> : <>Pay {formatMoney(fee, currency)} & book</>}
+            <Button variant="hero" className="w-full" disabled={busy || !slotId} onClick={request}>
+              {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Sending…</> : <>Request to {requestVerb} this class</>}
             </Button>
           )}
         </div>

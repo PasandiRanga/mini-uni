@@ -91,10 +91,15 @@ export const AL_STREAMS = [
   "Technology",
 ] as const;
 
-/** A/L exam years a current school student could be sitting: this year and the next three. */
+/**
+ * A/L exam years for the dropdown: a few years ahead (upcoming sittings) down
+ * to a few decades back, newest first, so any student can pick their year.
+ */
 export function examYearOptions(now = new Date()): string[] {
   const year = now.getFullYear();
-  return [0, 1, 2, 3].map((offset) => String(year + offset));
+  const years: string[] = [];
+  for (let y = year + 3; y >= year - 30; y--) years.push(String(y));
+  return years;
 }
 
 export const WORKING_STATUSES = [

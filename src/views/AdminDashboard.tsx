@@ -621,6 +621,8 @@ const TeacherDetailDialog = ({
                     <Field label="Profession" value={a?.profession} />
                     <Field label="Employer" value={a?.employer} />
                   </>
+                ) : a?.employmentStatus === "OTHER" ? (
+                  <Field label="Background" value={a?.otherBackground} />
                 ) : null}
               </div>
             </section>
@@ -1212,7 +1214,7 @@ const DisputeReview = ({ toast, onChanged }: { toast: any; onChanged: () => void
   };
 
   const fmtWhen = (d: string) =>
-    new Date(d).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    new Date(d).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true });
 
   return (
     <div>

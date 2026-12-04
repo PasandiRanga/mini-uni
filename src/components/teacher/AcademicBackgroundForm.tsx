@@ -4,18 +4,20 @@ import { useEffect, useState } from "react";
 import ProfileLoadError from "@/components/teacher/ProfileLoadError";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Check, GraduationCap, BookOpen, Briefcase } from "lucide-react";
+import { Loader2, Check, GraduationCap, BookOpen, Briefcase, PenLine } from "lucide-react";
 import { SuggestInput } from "@/components/ui/suggest-input";
 import { AL_STREAMS, COUNTRIES, DEFAULT_COUNTRY, PROFESSIONS, UNIVERSITY_GROUPS, WORKING_STATUSES, examYearOptions, isSriLankanUniversity } from "@/lib/profileOptions";
 
-type Employment = "STUDENT" | "UNDERGRADUATE" | "GRADUATE";
+type Employment = "STUDENT" | "UNDERGRADUATE" | "GRADUATE" | "OTHER";
 
 const OPTIONS: { value: Employment; label: string; icon: typeof GraduationCap; hint: string }[] = [
   { value: "STUDENT", label: "Student", icon: BookOpen, hint: "Currently in school" },
   { value: "UNDERGRADUATE", label: "Undergraduate", icon: GraduationCap, hint: "Pursuing a degree" },
   { value: "GRADUATE", label: "Graduate", icon: Briefcase, hint: "Completed studies" },
+  { value: "OTHER", label: "Other", icon: PenLine, hint: "Tell us in your own words" },
 ];
 
 type Academic = {
@@ -27,6 +29,7 @@ type Academic = {
   workingStatus: string;
   profession: string;
   employer: string;
+  otherBackground: string;
 };
 
 const EMPTY: Academic = {
@@ -38,6 +41,7 @@ const EMPTY: Academic = {
   workingStatus: "",
   profession: "",
   employer: "",
+  otherBackground: "",
 };
 
 interface AcademicBackgroundFormProps {
@@ -72,6 +76,7 @@ const AcademicBackgroundForm = ({ onSaved }: AcademicBackgroundFormProps) => {
           workingStatus: d.workingStatus || "",
           profession: d.profession || "",
           employer: d.employer || "",
+          otherBackground: d.otherBackground || "",
         } });
       })
       .catch(() => active && setLoadFailed(true))
@@ -89,6 +94,7 @@ const AcademicBackgroundForm = ({ onSaved }: AcademicBackgroundFormProps) => {
   // Picking a listed Sri Lankan university fixes the country to Sri Lanka.
   const countryLocked = data.employmentStatus === "UNDERGRADUATE" && isSriLankanUniversity(data.universityName);
   const isGraduate = data.employmentStatus === "GRADUATE";
+  const isOther = data.employmentStatus === "OTHER";
   const notWorking = data.workingStatus === "Not currently working";
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -115,6 +121,10 @@ const AcademicBackgroundForm = ({ onSaved }: AcademicBackgroundFormProps) => {
         description: notWorking ? "Working status and profession are required." : "Working status, profession and employer are required.",
         variant: "destructive",
       });
+      return;
+    }
+    if (isOther && !data.otherBackground.trim()) {
+      toast({ title: "Missing details", description: "Tell us a little about your background.", variant: "destructive" });
       return;
     }
 
@@ -205,7 +215,7 @@ const AcademicBackgroundForm = ({ onSaved }: AcademicBackgroundFormProps) => {
         <Label>
           Current status <span className="text-primary">*</span>
         </Label>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           {OPTIONS.map((o) => {
             const active = data.employmentStatus === o.value;
             return (
@@ -274,7 +284,7 @@ const AcademicBackgroundForm = ({ onSaved }: AcademicBackgroundFormProps) => {
       {isSchoolStudent && (
         <div className="space-y-5">
           {chips("stream", "A/L stream", AL_STREAMS)}
-          {chips("examYear", "A/L exam year", examYearOptions())}
+          {suggest("examYear", "A/L exam year", examYearOptions(), "Select your A/L exam year")}
         </div>
       )}
 
@@ -309,6 +319,22 @@ const AcademicBackgroundForm = ({ onSaved }: AcademicBackgroundFormProps) => {
             {!notWorking &&
               field("employer", "Employer", data.workingStatus === "Self-employed" || data.workingStatus === "Freelance" ? "Your business name, or “Self”" : "Acme Corp")}
           </div>
+        </div>
+      )}
+
+      {isOther && (
+        <div className="space-y-1.5">
+          <Label htmlFor="otherBackground">
+            About your background <span className="text-primary">*</span>
+          </Label>
+          <Textarea
+            id="otherBackground"
+            value={data.otherBackground}
+            onChange={(e) => setData((d) => ({ ...d, otherBackground: e.target.value }))}
+            placeholder="Tell us about your education and what you teach — e.g. a diploma, professional qualification, or years of experience."
+            rows={4}
+            maxLength={1000}
+          />
         </div>
       )}
 

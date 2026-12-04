@@ -326,7 +326,7 @@ const StudentWallet: React.FC = () => {
                   <p className="truncate font-medium">{h.title}</p>
                   <p className="mt-0.5 truncate text-sm text-muted-foreground">
                     {h.teacherName || "Teacher"}
-                    {h.startTime && ` · ${new Date(h.startTime).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`}
+                    {h.startTime && ` · ${new Date(h.startTime).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true })}`}
                     {h.underReview && <span className="font-medium text-warning"> · under review</span>}
                   </p>
                 </div>
@@ -363,7 +363,7 @@ const StudentWallet: React.FC = () => {
                         <>
                           {" · "}
                           {start.toLocaleString(undefined, {
-                            month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+                            month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true,
                           })}
                         </>
                       )}

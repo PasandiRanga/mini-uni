@@ -187,7 +187,7 @@ const TeacherProfile: React.FC<TeacherProfileProps> = ({ id: propId }) => {
                   ) : (
                     <>
                       <Button variant="hero" onClick={handleBookClick} disabled={openClasses.length === 0} title={openClasses.length === 0 ? 'No classes open right now' : undefined}>
-                        <CalendarDays className="mr-2 h-4 w-4" /> Book a class
+                        <CalendarDays className="mr-2 h-4 w-4" /> Request class
                       </Button>
                       <Button variant="outline" onClick={() => (isGuest ? requireSignIn('message') : setIsInquiryOpen(true))} disabled={openClasses.length === 0}>
                         <Mail className="mr-2 h-4 w-4" /> Message

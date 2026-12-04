@@ -15,6 +15,7 @@ import ScheduleCalendar from "@/components/calendar/ScheduleCalendar";
 import MiniCalendar from "@/components/calendar/MiniCalendar";
 import StudentWallet from "@/components/student/StudentWallet";
 import StudentInquiries from "@/components/student/StudentInquiries";
+import MyTeachers from "@/components/student/MyTeachers";
 import DashboardLayout, { useDashboard } from '@/components/layout/DashboardLayout';
 
 import { useStudentDashboard } from "@/hooks/useStudentDashboard";
@@ -36,6 +37,7 @@ const DashboardContent = () => {
   const {
     upcomingClasses,
     recentTeachers,
+    myTeachers,
     completedCount,
     calendarEvents,
     user,
@@ -60,6 +62,8 @@ const DashboardContent = () => {
   if (activeTab === 'wallet') return <StudentWallet />;
 
   if (activeTab === 'inquiries') return <StudentInquiries />;
+
+  if (activeTab === 'teachers') return <MyTeachers teachers={myTeachers} loading={statsLoading} />;
 
   if (activeTab === 'classes') {
     return (
@@ -211,7 +215,7 @@ const DashboardContent = () => {
               <h2 className="type-section">
                 Your <span className="font-serif italic font-semibold">teachers</span>
               </h2>
-              <Button variant="ghost" size="sm" onClick={() => router.push("/student/dashboard?tab=classes")}>View All</Button>
+              <Button variant="ghost" size="sm" onClick={() => { setActiveTab("teachers"); router.push("/student/dashboard?tab=teachers"); }}>View All</Button>
             </div>
             <div className="space-y-4 p-6">
               {recentTeachers.length === 0 && <p className="text-sm text-muted-foreground">No teachers yet.</p>}
@@ -222,7 +226,7 @@ const DashboardContent = () => {
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{teacher.firstName} {teacher.lastName}</p>
-                    <p className="truncate text-sm text-muted-foreground">{(teacher.teacherProfile?.subjects || []).slice(0, 2).join(', ')}</p>
+                    <p className="truncate text-sm text-muted-foreground">{(teacher.subjects || []).slice(0, 2).join(', ')}</p>
                   </div>
                 </div>
               ))}

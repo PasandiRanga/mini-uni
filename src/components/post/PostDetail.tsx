@@ -179,7 +179,7 @@ const PostDetail = ({ postId, initialPost, onNavigate }: PostDetailProps) => {
     if (role === "STUDENT" && isTeacherPost) {
       return (
         <Button variant="hero" className="w-full" disabled={upcoming.length === 0} onClick={() => setBookPost(post as unknown as BookablePost)}>
-          {upcoming.length === 0 ? "No upcoming times" : "Book a class"}
+          {upcoming.length === 0 ? "No upcoming times" : "Request class"}
         </Button>
       );
     }
@@ -315,7 +315,7 @@ const PostDetail = ({ postId, initialPost, onNavigate }: PostDetailProps) => {
                       <li key={slot.id} className="flex items-center justify-between gap-3 text-sm">
                         <span className="min-w-0">
                           <span className="block truncate font-medium">
-                            {new Date(slot.startTime).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                            {new Date(slot.startTime).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true })}
                           </span>
                           <span className="flex items-center gap-1 text-xs text-muted-foreground">
                             <Clock className="h-3 w-3" /> {durationLabel(slot)}

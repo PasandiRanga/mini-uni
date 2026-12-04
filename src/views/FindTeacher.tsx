@@ -12,30 +12,13 @@ import Footer from "@/components/layout/Footer";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { RatingBadge } from "@/components/reviews/StarRating";
 import { SuggestInput } from "@/components/ui/suggest-input";
+import { TeacherCard } from "@/components/teacher/TeacherCard";
+import { useTeachers, teacherSearchTerm as searchTerm } from "@/hooks/useTeachers";
 import { LEVEL_GROUPS, splitGrade } from "@/lib/classLevels";
-import { Search, DollarSign, Filter, LayoutGrid, LayoutList, MessageCircle, Heart, Share2 } from "lucide-react";
-
-type Teacher = {
-  id: string;
-  firstName: string;
-  lastName: string;
-  subjects?: string[];
-  rating?: number;
-  reviewCount?: number;
-  startingPrice?: number;
-  currency?: string;
-  levels?: string[];
-  openClasses?: number;
-  verified?: boolean;
-  bio?: string;
-};
-
-/** Lower-cased search text without a trailing "s", so "maths" matches "Mathematics". */
-const searchTerm = (s: string) => s.trim().toLowerCase().replace(/s$/, "");
+import { Search, Filter, LayoutGrid, LayoutList, MessageCircle } from "lucide-react";
 
 const FindTeacher: React.FC = () => {
-  const [teachers, setTeachers] = useState<Teacher[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const { teachers, isLoading } = useTeachers();
   const [query, setQuery] = useState("");
   const [subject, setSubject] = useState<string | null>(null);
   const [grade, setGrade] = useState<string | null>(null);
@@ -56,49 +39,6 @@ const FindTeacher: React.FC = () => {
   useEffect(() => {
     if (user?.role === "TEACHER") router.replace("/teacher/dashboard");
   }, [user?.role, router]);
-
-  useEffect(() => {
-    const fetchTeachers = async () => {
-      setIsLoading(true);
-      try {
-        const res = await fetch(`/api/teachers`);
-        if (!res.ok) {
-          console.error('Teachers fetch failed', res.status, res.statusText);
-          return;
-        }
-
-        const json = await res.json();
-        let rawList: any[] = [];
-        if (Array.isArray(json)) rawList = json;
-        else if (json && Array.isArray((json as any).data)) rawList = (json as any).data;
-        else if (json && Array.isArray((json as any).items)) rawList = (json as any).items;
-        else if (json && typeof json === 'object') rawList = [json];
-
-        // Subjects, levels and price come from the teacher's open classes (see /api/teachers).
-        const list: Teacher[] = rawList.map((r: any) => ({
-          id: r.id,
-          firstName: r.firstName || r.user?.firstName || '',
-          lastName: r.lastName || r.user?.lastName || '',
-          subjects: r.subjects || r.teacherProfile?.subjects || [],
-          levels: r.levels || [],
-          openClasses: r.openClasses ?? 0,
-          currency: r.currency || undefined,
-          rating: r.rating ?? undefined,
-          reviewCount: r.reviewCount ?? 0,
-          startingPrice: r.startingPrice ?? undefined,
-          verified: (r.verified === true) || (r.teacherProfile && r.teacherProfile.verificationStatus === 'APPROVED') || false,
-          bio: r.teacherProfile?.bio || r.bio || undefined,
-        }));
-
-        setTeachers(list || []);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchTeachers();
-  }, []);
 
   const filtered = useMemo(() => {
     return teachers.filter((t) => {
@@ -269,39 +209,14 @@ const FindTeacher: React.FC = () => {
                 }
 
                 return (
-                  <div key={t.id} className="flex h-full flex-col rounded-[1.5rem] border border-border/70 bg-card/85 p-6 shadow-card transition-all duration-300 hover:-translate-y-1 hover:shadow-elevated">
-                    <div className="flex items-start gap-4 mb-4 flex-1">
-                      <div className="w-16 h-16 rounded-2xl gradient-hero flex items-center justify-center text-primary-foreground font-bold text-2xl shrink-0">{(t.firstName || '').charAt(0)}{(t.lastName || '').charAt(0)}</div>
-                      <div className="min-w-0">
-                        <Link href={`/teachers/${t.id}`} className="font-bold text-xl hover:text-primary transition-colors block truncate">{t.firstName} {t.lastName}</Link>
-                        <div className="flex flex-wrap gap-1 mt-1">
-                          {(t.subjects || []).slice(0, 3).map(s => <span key={s} className="text-xs text-muted-foreground bg-muted/50 px-2 py-0.5 rounded-full">{s}</span>)}
-                        </div>
-                        <p className="mt-1.5 text-xs text-muted-foreground">
-                          {t.openClasses ? `${t.openClasses} class${t.openClasses === 1 ? '' : 'es'} open` : 'No classes open right now'}
-                          {(t.levels?.length ?? 0) > 0 && ` · ${t.levels!.join(', ')}`}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="mt-auto flex w-full flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-border pt-4">
-                      <div className="flex items-center gap-4">
-                        <div className="text-center">
-                          <RatingBadge rating={t.rating} count={t.reviewCount} />
-                          <div className="text-[10px] text-muted-foreground uppercase font-medium">Rating</div>
-                        </div>
-                        <div className="text-center">
-                          <div className="font-bold text-foreground">{t.startingPrice != null ? formatMoneyCompact(t.startingPrice, t.currency) : '-'}</div>
-                          <div className="text-[10px] text-muted-foreground uppercase font-medium">From / class</div>
-                        </div>
-                      </div>
-
-                      <div className="ml-auto flex items-center gap-2">
-                        <Badge variant="secondary" className="hidden sm:inline-flex">Verified</Badge>
-                        <Button className={`${viewType === 'grid' ? 'flex-1' : ''}`} onClick={() => { if (!isAuthenticated) { toast({ title: 'Sign in to contact' }); router.push('/auth'); return; } router.push(`/teachers/${t.id}`); }}>View Profile</Button>
-                      </div>
-                    </div>
-                  </div>
+                  <TeacherCard
+                    key={t.id}
+                    teacher={t}
+                    onView={() => {
+                      if (!isAuthenticated) { toast({ title: 'Sign in to contact' }); router.push('/auth'); return; }
+                      router.push(`/teachers/${t.id}`);
+                    }}
+                  />
                 );
               })}
             </div>

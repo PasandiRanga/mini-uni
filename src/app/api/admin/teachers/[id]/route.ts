@@ -72,6 +72,7 @@ export async function GET(request: Request, { params }: { params: { id: string }
         workingStatus: profile.workingStatus,
         profession: profile.profession,
         employer: profile.employer,
+        otherBackground: profile.otherBackground,
       },
       teaching: {
         bio: profile.bio,
