@@ -40,6 +40,14 @@ export async function POST(
         const body = await request.json().catch(() => ({}));
         const reason: string | undefined = body?.reason?.toString().trim() || undefined;
 
+        // A cancellation always needs a reason — the other party is told why.
+        if (!reason) {
+            return NextResponse.json(
+                { error: "Please give a reason for cancelling.", code: "REASON_REQUIRED" },
+                { status: 400 }
+            );
+        }
+
         const { booking: cancelled, refunded, cancellationFee } = await cancelBooking(bookingId, reason, userId);
 
         // Notify whoever didn't press cancel.

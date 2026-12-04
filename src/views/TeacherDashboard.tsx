@@ -222,6 +222,9 @@ const TeacherDashboard = () => {
 
   const goTab = (id: string) => {
     setActiveTab(id);
+    // Keep the URL in step with the tab, so Overview lands on the bare
+    // dashboard and every other tab is linkable/refreshable.
+    router.push(id === "overview" ? "/teacher/dashboard" : `/teacher/dashboard?tab=${id}`);
   };
 
   const unreadCount = inquiryUnreadCount;

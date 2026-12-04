@@ -53,12 +53,18 @@ const NotificationBell = () => {
     TOPUP_REVIEWED: "wallet",
     VERIFICATION_STATUS: "overview",
   };
+  // A cancellation drops the reader straight on the Cancelled list.
+  const NOTIF_VIEW: Record<string, string> = {
+    BOOKING_CANCELLED: "cancelled",
+  };
   // Where a notification takes the reader, or null if there's nowhere to go.
   const hrefFor = (type: string): string | null => {
     if (!dashboardBase) return null;
     const tab = NOTIF_TAB[type];
     if (!tab) return null;
-    return tab === "overview" ? dashboardBase : `${dashboardBase}?tab=${tab}`;
+    if (tab === "overview") return dashboardBase;
+    const view = NOTIF_VIEW[type];
+    return `${dashboardBase}?tab=${tab}${view ? `&view=${view}` : ""}`;
   };
 
   const load = useCallback(async () => {
