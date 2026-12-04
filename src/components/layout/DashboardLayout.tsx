@@ -103,6 +103,7 @@ const DashboardLayout: React.FC<PropsWithChildren> = ({ children }) => {
     { id: "explore", label: "Explore", icon: Search },
     { id: "schedule", label: "Schedule", icon: Calendar },
     { id: "classes", label: "Classes", icon: BookOpen },
+    { id: "teachers", label: "My Teachers", icon: GraduationCap },
     { id: "inquiries", label: "Inquiries", icon: MessageSquare },
     { id: "wallet", label: "Wallet", icon: Wallet },
     { id: "settings", label: "Settings", icon: Settings },
@@ -117,7 +118,7 @@ const DashboardLayout: React.FC<PropsWithChildren> = ({ children }) => {
   const byId = (id: string) => navItems.find((i) => i.id === id)!;
   const sidebarSections: SidebarSection[] = [
     { items: [byId("overview")] },
-    { label: "Learning", items: [byId("classes"), byId("schedule")] },
+    { label: "Learning", items: [byId("classes"), byId("teachers"), byId("schedule")] },
     { label: "Community", items: [byId("explore"), { ...byId("inquiries"), badge: inquiryUnreadCount }] },
     { label: "Account", items: [byId("wallet"), byId("settings")] },
   ];

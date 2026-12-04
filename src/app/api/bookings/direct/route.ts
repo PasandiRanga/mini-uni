@@ -6,10 +6,13 @@ import { SeatError, bookableClassTypes, claimSeat, feeFor, seatErrorMessage } fr
 import type { ClassType } from "@prisma/client";
 
 /**
- * Direct booking of a teacher's class offering (no prior inquiry needed).
- * Creates a synthetic ACCEPTED inquiry (Booking.inquiryId is required), a
- * PENDING_PAYMENT booking, and claims a seat on the chosen slot. The caller
- * then pays via POST /api/payments/wallet.
+ * A student's request to join (group) or book (individual) a teacher's class
+ * offering, with no prior inquiry or payment. Creates a synthetic inquiry
+ * (Booking.inquiryId is required), a PENDING_CONFIRMATION booking, and claims a
+ * seat on the chosen slot so it can't be double-booked while the teacher
+ * decides. The teacher then accepts (→ PENDING_PAYMENT, the student pays) or
+ * declines (→ cancelled, seat freed). No money moves until the teacher accepts
+ * and the student pays via POST /api/payments/wallet.
  *
  * `classType` picks Individual or Group when the post offers both; it defaults
  * to the only type on offer. An individual booking takes the whole slot, while
@@ -75,24 +78,27 @@ export async function POST(request: Request) {
       // Locks the slot, so a concurrent booking can't take the same seat.
       await claimSeat(tx, { slotId: slot.id, studentId: user.id, classType, post });
 
+      // Kept ACCEPTED (not PENDING) so this synthetic inquiry stays out of the
+      // teacher's Inquiries inbox: the booking request card is the real surface.
       const inquiry = await tx.inquiry.create({
         data: {
           postId: post.id,
           senderId: user.id,
           receiverId: post.userId,
-          message: "Booked directly from the class post.",
+          message: "Requested from the class post.",
           status: "ACCEPTED",
           timeSlots: { connect: { id: slot.id } },
         },
       });
 
+      // PENDING_CONFIRMATION with no payment: a request waiting on the teacher.
       return tx.booking.create({
         data: {
           inquiryId: inquiry.id,
           studentId: user.id,
           teacherId: post.userId,
           timeSlotId: slot.id,
-          status: "PENDING_PAYMENT",
+          status: "PENDING_CONFIRMATION",
           classType,
           fee: feeFor(post, classType),
         },

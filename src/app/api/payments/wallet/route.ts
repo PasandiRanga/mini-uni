@@ -16,11 +16,9 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: "bookingId is required" }, { status: 400 });
         }
 
-        // Paying for a directly-booked class holds the money and waits for the
-        // teacher to accept it, rather than confirming the class outright.
-        const result = await payBookingFromWallet(session.sub, bookingId, new URL(request.url).origin, {
-            awaitTeacherConfirmation: true,
-        });
+        // The teacher has already accepted the request by the time a student pays,
+        // so paying confirms the class outright (escrow hold + Meet link + emails).
+        const result = await payBookingFromWallet(session.sub, bookingId, new URL(request.url).origin);
         return NextResponse.json({ success: true, ...result });
     } catch (error: any) {
         const known: Record<string, { error: string; status: number }> = {

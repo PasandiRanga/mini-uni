@@ -81,8 +81,15 @@ export async function GET() {
                 openClasses: o?.openClasses ?? 0,
             };
         });
-        // Teachers students can actually book come first.
-        list.sort((a, b) => Number(b.openClasses > 0) - Number(a.openClasses > 0));
+        // Highest-rated first; unrated teachers sink below rated ones. Ties break
+        // by how many reviews back the rating, then by who has classes to book.
+        list.sort((a, b) => {
+            const ra = a.rating ?? -1;
+            const rb = b.rating ?? -1;
+            if (rb !== ra) return rb - ra;
+            if ((b.reviewCount ?? 0) !== (a.reviewCount ?? 0)) return (b.reviewCount ?? 0) - (a.reviewCount ?? 0);
+            return Number(b.openClasses > 0) - Number(a.openClasses > 0);
+        });
 
         return NextResponse.json(list);
     } catch (error) {

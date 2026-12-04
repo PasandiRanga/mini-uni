@@ -72,9 +72,20 @@ const label12 = (hm: string) => {
   const hr = h % 12 || 12;
   return `${hr}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 };
+// Times at/after a floor ("HH:mm"); exclusive drops the floor itself. "HH:mm"
+// is zero-padded 24h, so string comparison is chronological.
+const optionsFrom = (floor: string | null, exclusive = false) =>
+  !floor ? TIME_OPTIONS : TIME_OPTIONS.filter((t) => (exclusive ? t > floor : t >= floor));
+// Add minutes to an "HH:mm" on a given day, returning "HH:mm".
+const addMinutesHm = (hm: string, mins: number, day: Date) => {
+  const [h, m] = hm.split(":").map(Number);
+  const d = new Date(day);
+  d.setHours(h, m + mins, 0, 0);
+  return format(d, "HH:mm");
+};
 
 /** A 12-hour time picker styled to match the form. Stores "HH:mm", shows AM/PM. */
-const TimeField = ({ value, onChange, ariaLabel }: { value: string; onChange: (v: string) => void; ariaLabel: string }) => {
+const TimeField = ({ value, onChange, ariaLabel, options = TIME_OPTIONS }: { value: string; onChange: (v: string) => void; ariaLabel: string; options?: readonly string[] }) => {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
@@ -105,7 +116,7 @@ const TimeField = ({ value, onChange, ariaLabel }: { value: string; onChange: (v
       />
       {open && (
         <ul ref={listRef} className="absolute z-50 mt-1.5 max-h-56 w-32 overflow-auto rounded-xl border border-input bg-card p-1 shadow-soft [scrollbar-color:hsl(var(--border))_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar]:w-1.5">
-          {TIME_OPTIONS.map((t) => (
+          {options.map((t) => (
             <li key={t}>
               <button
                 type="button"
@@ -249,7 +260,14 @@ const SlotPickerCalendar = ({
     onDurationChange?.(Math.round((end.getTime() - start.getTime()) / 60000));
   };
 
-  const onStartChange = (v: string) => { setManualStart(v); setManualError(null); applyManual(v, manualEnd); };
+  const onStartChange = (v: string) => {
+    // Keep the end after the start — push it out if the new start passed it.
+    const end = pickedDay && manualEnd && manualEnd <= v ? addMinutesHm(v, durationMin, pickedDay) : manualEnd;
+    setManualStart(v);
+    setManualEnd(end);
+    setManualError(null);
+    applyManual(v, end);
+  };
   const onEndChange = (v: string) => { setManualEnd(v); setManualError(null); applyManual(manualStart, v); };
 
   // When a date is picked, seed the inputs with a sensible default and apply it so the
@@ -365,26 +383,40 @@ const SlotPickerCalendar = ({
                   aria-label={`Time slot ${idx + 1} date`}
                 />
               </div>
-              <div className="space-y-1">
-                <span className="block text-[11px] font-medium text-muted-foreground">Start</span>
-                <TimeField
-                  value={format(slot.start, "HH:mm")}
-                  onChange={(v) =>
-                    updateCompactSlot(idx, format(slot.start, "yyyy-MM-dd"), v, format(slot.end, "HH:mm"))
-                  }
-                  ariaLabel={`Time slot ${idx + 1} start time`}
-                />
-              </div>
-              <div className="space-y-1">
-                <span className="block text-[11px] font-medium text-muted-foreground">End</span>
-                <TimeField
-                  value={format(slot.end, "HH:mm")}
-                  onChange={(v) =>
-                    updateCompactSlot(idx, format(slot.start, "yyyy-MM-dd"), format(slot.start, "HH:mm"), v)
-                  }
-                  ariaLabel={`Time slot ${idx + 1} end time`}
-                />
-              </div>
+              {(() => {
+                const dayStr = format(slot.start, "yyyy-MM-dd");
+                const startHm = format(slot.start, "HH:mm");
+                const endHm = format(slot.end, "HH:mm");
+                // Today's slots can't start before the earliest bookable time.
+                const startFloor = isSameDay(slot.start, new Date())
+                  ? format(new Date(earliestStartMs()), "HH:mm")
+                  : null;
+                return (
+                  <>
+                    <div className="space-y-1">
+                      <span className="block text-[11px] font-medium text-muted-foreground">Start</span>
+                      <TimeField
+                        value={startHm}
+                        options={optionsFrom(startFloor)}
+                        onChange={(v) =>
+                          // Keep the end after the start — push it out if the new start passed it.
+                          updateCompactSlot(idx, dayStr, v, endHm > v ? endHm : addMinutesHm(v, durationMin, slot.start))
+                        }
+                        ariaLabel={`Time slot ${idx + 1} start time`}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <span className="block text-[11px] font-medium text-muted-foreground">End</span>
+                      <TimeField
+                        value={endHm}
+                        options={optionsFrom(startHm, true)}
+                        onChange={(v) => updateCompactSlot(idx, dayStr, startHm, v)}
+                        ariaLabel={`Time slot ${idx + 1} end time`}
+                      />
+                    </div>
+                  </>
+                );
+              })()}
               <Button
                 type="button"
                 variant="ghost"
@@ -469,6 +501,10 @@ const SlotPickerCalendar = ({
   // Times before this are in the past / too soon to book - shown disabled.
   const earliestMs = earliestStartMs();
   const hourMs = (h: number) => { const d = new Date(pickedDay); d.setHours(h, 0, 0, 0); return d.getTime(); };
+  // Today's start can't be in the past; the end must be after the start.
+  const startFloor = isSameDay(pickedDay, new Date()) ? format(new Date(earliestMs), "HH:mm") : null;
+  const startOptions = optionsFrom(startFloor);
+  const endOptions = optionsFrom(manualStart || startFloor, true);
 
   return (
     <div className="overflow-hidden rounded-2xl border border-border/70 bg-card">
@@ -485,11 +521,11 @@ const SlotPickerCalendar = ({
         <div className="flex flex-wrap items-end gap-3">
           <div className="space-y-1">
             <span className="block text-[11px] font-medium text-muted-foreground">Start time</span>
-            <TimeField value={manualStart} onChange={onStartChange} ariaLabel="Start time" />
+            <TimeField value={manualStart} onChange={onStartChange} ariaLabel="Start time" options={startOptions} />
           </div>
           <div className="space-y-1">
             <span className="block text-[11px] font-medium text-muted-foreground">End time</span>
-            <TimeField value={manualEnd} onChange={onEndChange} ariaLabel="End time" />
+            <TimeField value={manualEnd} onChange={onEndChange} ariaLabel="End time" options={endOptions} />
           </div>
         </div>
         {manualError

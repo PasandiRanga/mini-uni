@@ -44,6 +44,7 @@ export const useStudentDashboard = () => {
     const [user, setUser] = useState<any>(null);
     const [upcomingClasses, setUpcomingClasses] = useState<any[]>([]);
     const [recentTeachers, setRecentTeachers] = useState<any[]>([]);
+    const [myTeachers, setMyTeachers] = useState<any[]>([]);
     const [enrolledCourses, setEnrolledCourses] = useState<any[]>([]);
     const [completedCount, setCompletedCount] = useState<number>(0);
     const [recommendations, setRecommendations] = useState<any[]>([]);
@@ -92,16 +93,22 @@ export const useStudentDashboard = () => {
             const bookings: any[] = Array.isArray(bookingsRes) ? bookingsRes : [];
             const live = bookings.filter((b) => b.status !== "CANCELLED");
 
-            // Your teachers: the people this student has actually booked, most recent first.
+            // Your teachers: everyone this student has booked, with the subjects taken
+            // with them and how many classes together. The overview widget shows the
+            // first few; the "My teachers" tab shows all of them.
             const teachers = new Map<string, any>();
             for (const b of live) {
-                if (!b.teacher?.id || teachers.has(b.teacher.id)) continue;
-                teachers.set(b.teacher.id, {
-                    ...b.teacher,
-                    teacherProfile: { subjects: [b.inquiry?.post?.subject].filter(Boolean) },
-                });
+                const t = b.teacher;
+                if (!t?.id) continue;
+                const entry = teachers.get(t.id) ?? { id: t.id, firstName: t.firstName, lastName: t.lastName, subjects: new Set<string>(), classCount: 0 };
+                entry.classCount += 1;
+                const subj = b.inquiry?.post?.subject;
+                if (subj) entry.subjects.add(subj);
+                teachers.set(t.id, entry);
             }
-            setRecentTeachers(Array.from(teachers.values()).slice(0, 6));
+            const teacherList = Array.from(teachers.values()).map((e) => ({ ...e, subjects: Array.from(e.subjects) }));
+            setMyTeachers(teacherList);
+            setRecentTeachers(teacherList.slice(0, 6));
 
             // Enrolled: paid classes that haven't finished.
             setEnrolledCourses(
@@ -163,6 +170,7 @@ export const useStudentDashboard = () => {
         refetch: () => setReloadKey((k) => k + 1),
         upcomingClasses,
         recentTeachers,
+        myTeachers,
         enrolledCourses,
         completedCount,
         recommendations,

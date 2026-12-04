@@ -179,7 +179,7 @@ const PostDetail = ({ postId, initialPost, onNavigate }: PostDetailProps) => {
     if (role === "STUDENT" && isTeacherPost) {
       return (
         <Button variant="hero" className="w-full" disabled={upcoming.length === 0} onClick={() => setBookPost(post as unknown as BookablePost)}>
-          {upcoming.length === 0 ? "No upcoming times" : "Book a class"}
+          {upcoming.length === 0 ? "No upcoming times" : "Request class"}
         </Button>
       );
     }
