@@ -284,7 +284,7 @@ const AcademicBackgroundForm = ({ onSaved }: AcademicBackgroundFormProps) => {
       {isSchoolStudent && (
         <div className="space-y-5">
           {chips("stream", "A/L stream", AL_STREAMS)}
-          {chips("examYear", "A/L exam year", examYearOptions())}
+          {suggest("examYear", "A/L exam year", examYearOptions(), "Select your A/L exam year")}
         </div>
       )}
 
