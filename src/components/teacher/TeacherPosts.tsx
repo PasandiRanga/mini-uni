@@ -28,6 +28,7 @@ interface TimeSlot {
 }
 interface MyPost {
   id: string;
+  type?: string;
   title?: string;
   subject?: string;
   grade?: string;
@@ -36,6 +37,7 @@ interface MyPost {
   currency?: string;
   classTypes?: string[];
   thumbnailUrl?: string;
+  syllabus?: string | null;
   isActive?: boolean;
   createdAt: string;
   timeSlots?: TimeSlot[];
@@ -60,8 +62,12 @@ const TeacherPosts = () => {
   const { toast } = useToast();
   const { user } = useAuth();
   const { openCreatePost } = useCreatePostModal();
+  // This panel serves both roles: a teacher's class offerings and a student's
+  // requests. Only teachers need admin approval before they can post.
+  const isTeacher = (user?.role || "").toUpperCase() === "TEACHER";
   // Posting opens up once an admin approves the teacher's profile.
   const { isApproved, loading: statusLoading } = useTeacherStatus();
+  const canPost = isTeacher ? isApproved : true;
   const lockedHint = "Available once your profile is approved";
   const [posts, setPosts] = useState<MyPost[]>([]);
   const [loading, setLoading] = useState(true);
@@ -117,6 +123,14 @@ const TeacherPosts = () => {
     const duration = slotDurationLabel(p.timeSlots);
     const slotDate = slotDateLabel(p.timeSlots);
     const classTypeLabels = (p.classTypes || []).map((c) => CLASS_TYPE_LABELS[c] || c);
+    // A student request carries the student's budget encoded in `syllabus`.
+    const budget = (() => {
+      if (p.type !== "STUDENT_REQUEST" || !p.syllabus) return null;
+      try {
+        const b = JSON.parse(p.syllabus)?.budget;
+        return b != null && b !== "" ? Number(b) : null;
+      } catch { return null; }
+    })();
     return (
       <article key={p.id} className="overflow-hidden rounded-2xl border border-border/70 bg-background/40 transition-colors hover:bg-muted/40">
         {/* Banner */}
@@ -142,6 +156,7 @@ const TeacherPosts = () => {
 
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-muted-foreground">
               {p.fee != null && <span className="font-semibold text-foreground">{formatMoney(p.fee, p.currency || user?.currency)} <span className="font-normal text-muted-foreground">/ class</span></span>}
+              {budget != null && <span className="font-semibold text-foreground">Budget {formatMoney(budget, p.currency || user?.currency)} <span className="font-normal text-muted-foreground">/ class</span></span>}
               {duration && <span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{duration}</span>}
               {slotDate && <span className="flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5" />{slotDate}</span>}
             </div>
@@ -161,7 +176,7 @@ const TeacherPosts = () => {
                 <Pencil className="h-4 w-4" />
               </Button>
             ) : (
-              <Button variant="outline" size="sm" className="h-8" onClick={() => openCreatePost(null, p)} disabled={!isApproved} title={isApproved ? "Post this class again with new times" : lockedHint}>
+              <Button variant="outline" size="sm" className="h-8" onClick={() => openCreatePost(null, p)} disabled={!canPost} title={canPost ? "Post again with new times" : lockedHint}>
                 <Copy className="h-3.5 w-3.5" /> Run again
               </Button>
             )}
@@ -191,7 +206,7 @@ const TeacherPosts = () => {
             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
             <span className="hidden sm:inline">Refresh</span>
           </Button>
-          <Button variant="hero" size="sm" onClick={() => openCreatePost()} disabled={!isApproved} title={isApproved ? undefined : lockedHint}>
+          <Button variant="hero" size="sm" onClick={() => openCreatePost()} disabled={!canPost} title={canPost ? undefined : lockedHint}>
             <Plus className="h-4 w-4" /> New
           </Button>
         </div>
@@ -204,18 +219,20 @@ const TeacherPosts = () => {
           <div className="py-10 text-center">
             <FileText className="mx-auto mb-3 h-10 w-10 text-muted-foreground/60" strokeWidth={1.5} />
             <p className="mb-4 text-sm text-muted-foreground">
-              {isApproved || statusLoading
+              {!isTeacher
+                ? "You haven't posted any requests yet."
+                : isApproved || statusLoading
                 ? "You haven't created any posts yet."
                 : "You can create posts once an admin approves your teacher profile."}
             </p>
-            <Button variant="hero" onClick={() => openCreatePost()} disabled={!isApproved} title={isApproved ? undefined : lockedHint}>
+            <Button variant="hero" onClick={() => openCreatePost()} disabled={!canPost} title={canPost ? undefined : lockedHint}>
               <Plus className="h-4 w-4" /> Create your first post
             </Button>
           </div>
         ) : (
           <>
             {/* Nothing bookable: students can't find this teacher at all. */}
-            {upcoming.length === 0 && isApproved && (
+            {isTeacher && upcoming.length === 0 && isApproved && (
               <div className="mb-5 flex items-start gap-3 rounded-2xl border border-warning/30 bg-warning/5 p-4 text-sm">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
                 <div>
@@ -247,7 +264,11 @@ const TeacherPosts = () => {
             </div>
 
             {view === 'past' && past.length > 0 && (
-              <p className="mb-3 text-xs text-muted-foreground">These classes have already taken place and can no longer be edited. Use Run again to offer one with new times.</p>
+              <p className="mb-3 text-xs text-muted-foreground">
+                {isTeacher
+                  ? "These classes have already taken place and can no longer be edited. Use Run again to offer one with new times."
+                  : "These requests' times have passed and can no longer be edited. Use Run again to post with new times."}
+              </p>
             )}
 
             {(view === 'active' ? upcoming : past).length === 0 ? (
@@ -268,7 +289,7 @@ const TeacherPosts = () => {
           <AlertDialogHeader>
             <AlertDialogTitle>Permanently delete this post?</AlertDialogTitle>
             <AlertDialogDescription>
-              &ldquo;{confirmPost?.title || confirmPost?.subject || "This post"}&rdquo; will be permanently deleted. This can&apos;t be undone, and students will no longer be able to see it.
+              &ldquo;{confirmPost?.title || confirmPost?.subject || "This post"}&rdquo; will be permanently deleted. This can&apos;t be undone, and it will no longer be visible to others.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
