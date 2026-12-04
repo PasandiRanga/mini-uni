@@ -13,7 +13,7 @@ import { useCreatePostModal } from "@/contexts/CreatePostModalContext";
 import { useTeacherStatus } from "@/hooks/useTeacherStatus";
 import { applyPostChange, onPostChanged } from "@/lib/postEvents";
 import { formatMoney } from "@/lib/currency";
-import { CLASS_TYPE_LABELS, slotDurationLabel, slotDateLabel, isPostExpired, PostDescription } from "@/components/post/postCardBits";
+import { CLASS_TYPE_LABELS, slotDurationLabel, slotDateLabel, PostDescription } from "@/components/post/postCardBits";
 import BookClassModal, { type BookablePost } from "@/components/post/BookClassModal";
 import PostActions from "@/components/post/PostActions";
 import PostDetail, { type DetailPost } from "@/components/post/PostDetail";
@@ -147,8 +147,8 @@ const ExploreContent: React.FC = () => {
   const filteredPosts = useMemo(() => {
     return posts
       .filter((post) => {
-        // Every slot already finished - the offering is no longer bookable.
-        if (isPostExpired(post.timeSlots)) return false;
+        // Past classes are not hidden — they stay listed (ordered by when they
+        // were posted, below), so the feed reads like a profile's activity.
 
         if (postType === "teachers" && post.type !== "TEACHER_OFFERING") return false;
         if (postType === "students" && post.type !== "STUDENT_REQUEST") return false;

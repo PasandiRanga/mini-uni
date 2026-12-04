@@ -68,6 +68,11 @@ export async function GET(
 
         const ratings = await ratingSummaries([teacher.id]);
 
+        // Classes the teacher has actually run to completion (for the profile).
+        const completedClasses = await prisma.booking.count({
+            where: { teacherId: teacher.id, status: "COMPLETED" },
+        });
+
         // Flatten for frontend
         const profile = {
             ...ratings.get(teacher.id),
@@ -79,6 +84,7 @@ export async function GET(
             startingPrice: teacher.teacherProfile?.hourlyRate,
             verified: teacher.teacherProfile?.verificationStatus === "APPROVED",
             background: teacher.teacherProfile ? backgroundLines(teacher.teacherProfile) : [],
+            completedClasses,
         };
 
         return NextResponse.json(profile);

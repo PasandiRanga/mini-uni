@@ -168,6 +168,20 @@ export async function DELETE(
             return NextResponse.json({ error: "Not found or forbidden" }, { status: 403 });
         }
 
+        // A class that has already started is locked: it may carry bookings,
+        // payments and settlements, so it stays on record and can't be deleted.
+        // Mirrors the PUT guard. Posts with no slots (e.g. requests) stay deletable.
+        const scheduled = await prisma.timeSlot.findMany({
+            where: { postId },
+            select: { startTime: true },
+        });
+        if (scheduled.length > 0 && !scheduled.some((s) => s.startTime.getTime() > Date.now())) {
+            return NextResponse.json(
+                { error: "This class has already taken place and can no longer be deleted.", code: "CLASS_IN_PAST" },
+                { status: 400 }
+            );
+        }
+
         await prisma.post.update({
             where: { id: postId },
             data: { isActive: false },

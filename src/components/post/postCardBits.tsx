@@ -6,15 +6,18 @@ export const CLASS_TYPE_LABELS: Record<string, string> = { INDIVIDUAL: 'Individu
 
 type Slot = { startTime: string; endTime: string };
 
-// Slots that have not finished yet, soonest first.
+// Slots that have not started yet, soonest first. A class counts as past the
+// moment it begins: by the time a student requests, the teacher accepts and
+// payment clears, an already-started class can no longer be joined, and the
+// booking modal only offers slots that are still in the future.
 const upcomingSlots = (slots?: Slot[]) => {
   const now = Date.now();
   return (slots || [])
-    .filter((s) => new Date(s.endTime).getTime() > now)
+    .filter((s) => new Date(s.startTime).getTime() > now)
     .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
 };
 
-// A post is expired once it had slots and every one of them has passed.
+// A post is expired once it had slots and every one of them has started.
 // Posts that carry no slots at all (e.g. student requests) never expire.
 export const isPostExpired = (slots?: Slot[]) =>
   Boolean(slots && slots.length > 0 && upcomingSlots(slots).length === 0);
