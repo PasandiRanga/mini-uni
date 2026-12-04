@@ -73,7 +73,7 @@ const label12 = (hm: string) => {
   return `${hr}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 };
 
-/** A time input with a dropdown styled to match the rest of the form (type or pick). */
+/** A 12-hour time picker styled to match the form. Stores "HH:mm", shows AM/PM. */
 const TimeField = ({ value, onChange, ariaLabel }: { value: string; onChange: (v: string) => void; ariaLabel: string }) => {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -94,16 +94,14 @@ const TimeField = ({ value, onChange, ariaLabel }: { value: string; onChange: (v
     <div ref={ref} className="relative" onBlur={onBlur}>
       <input
         type="text"
-        inputMode="numeric"
         role="combobox"
         aria-expanded={open}
         aria-label={ariaLabel}
-        autoComplete="off"
-        value={value}
-        placeholder="--:--"
-        onChange={(e) => { onChange(e.target.value); setOpen(true); }}
-        onFocus={() => setOpen(true)}
-        className="h-9 w-28 rounded-lg border border-input bg-card px-3 text-sm shadow-soft transition-all hover:border-foreground/25 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+        readOnly
+        value={value ? label12(value) : ""}
+        placeholder="--:-- --"
+        onClick={() => setOpen((o) => !o)}
+        className="h-9 w-32 cursor-pointer rounded-lg border border-input bg-card px-3 text-sm shadow-soft transition-all hover:border-foreground/25 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
       />
       {open && (
         <ul ref={listRef} className="absolute z-50 mt-1.5 max-h-56 w-32 overflow-auto rounded-xl border border-input bg-card p-1 shadow-soft [scrollbar-color:hsl(var(--border))_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar]:w-1.5">
@@ -369,38 +367,22 @@ const SlotPickerCalendar = ({
               </div>
               <div className="space-y-1">
                 <span className="block text-[11px] font-medium text-muted-foreground">Start</span>
-                <input
-                  type="time"
-                  step="900"
+                <TimeField
                   value={format(slot.start, "HH:mm")}
-                  onChange={(event) =>
-                    updateCompactSlot(
-                      idx,
-                      format(slot.start, "yyyy-MM-dd"),
-                      event.target.value,
-                      format(slot.end, "HH:mm"),
-                    )
+                  onChange={(v) =>
+                    updateCompactSlot(idx, format(slot.start, "yyyy-MM-dd"), v, format(slot.end, "HH:mm"))
                   }
-                  className="h-9 w-36 rounded-lg border border-input bg-card px-3 text-sm shadow-soft focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-                  aria-label={`Time slot ${idx + 1} start time`}
+                  ariaLabel={`Time slot ${idx + 1} start time`}
                 />
               </div>
               <div className="space-y-1">
                 <span className="block text-[11px] font-medium text-muted-foreground">End</span>
-                <input
-                  type="time"
-                  step="900"
+                <TimeField
                   value={format(slot.end, "HH:mm")}
-                  onChange={(event) =>
-                    updateCompactSlot(
-                      idx,
-                      format(slot.start, "yyyy-MM-dd"),
-                      format(slot.start, "HH:mm"),
-                      event.target.value,
-                    )
+                  onChange={(v) =>
+                    updateCompactSlot(idx, format(slot.start, "yyyy-MM-dd"), format(slot.start, "HH:mm"), v)
                   }
-                  className="h-9 w-36 rounded-lg border border-input bg-card px-3 text-sm shadow-soft focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-                  aria-label={`Time slot ${idx + 1} end time`}
+                  ariaLabel={`Time slot ${idx + 1} end time`}
                 />
               </div>
               <Button

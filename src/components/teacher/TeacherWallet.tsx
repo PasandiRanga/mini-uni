@@ -352,7 +352,7 @@ const TeacherWallet: React.FC<TeacherWalletProps> = ({ onOpenSettings }) => {
                         <>
                           {" · "}
                           {isDue ? "releasing now" : `releases ${releasesAt.toLocaleString(undefined, {
-                            month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+                            month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true,
                           })}`}
                         </>
                       )}

@@ -1214,7 +1214,7 @@ const DisputeReview = ({ toast, onChanged }: { toast: any; onChanged: () => void
   };
 
   const fmtWhen = (d: string) =>
-    new Date(d).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    new Date(d).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true });
 
   return (
     <div>
