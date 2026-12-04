@@ -10,6 +10,13 @@ import Footer from '@/components/layout/Footer';
 import { useToast } from '@/hooks/use-toast';
 import { applyPostChange, emitPostChanged, onPostChanged } from '@/lib/postEvents';
 
+// A post can be edited or deleted only while at least one time is still ahead.
+// Once every slot has started the class is in the past and locked (bookings,
+// payments and settlements stay on record). Mirrors the server CLASS_IN_PAST
+// guard and the teacher dashboard. A post with no slots yet stays editable.
+const canEditPost = (p: any) =>
+  !(p.timeSlots?.length) || p.timeSlots.some((s: any) => new Date(s.startTime).getTime() > Date.now());
+
 const MyPosts: React.FC = () => {
   const { isAuthenticated } = useAuth();
   const { openCreatePost } = useCreatePostModal();
@@ -65,8 +72,17 @@ const MyPosts: React.FC = () => {
                   <p className="mt-2 text-sm">{p.description?.slice(0, 200)}</p>
                 </div>
                 <div className="flex flex-col gap-2">
-                  <Button variant="ghost" onClick={() => openCreatePost(p.id, p)}>Edit</Button>
-                  <Button variant="destructive" onClick={() => handleDelete(p.id)}>Delete</Button>
+                  {canEditPost(p) ? (
+                    <>
+                      <Button variant="ghost" onClick={() => openCreatePost(p.id, p)}>Edit</Button>
+                      <Button variant="destructive" onClick={() => handleDelete(p.id)}>Delete</Button>
+                    </>
+                  ) : (
+                    <>
+                      <Badge variant="outline" className="text-xs">Past</Badge>
+                      <Button variant="outline" onClick={() => openCreatePost(null, p)}>Run again</Button>
+                    </>
+                  )}
                 </div>
               </div>
             ))}

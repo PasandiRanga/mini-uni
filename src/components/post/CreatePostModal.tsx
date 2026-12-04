@@ -105,8 +105,9 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ open, onOpenChange, e
     setSlots((prev) => prev.map((s) => ({ start: s.start, end: new Date(s.start.getTime() + min * 60000) })));
   };
 
-  const toggleType = (id: string) =>
-    setClassTypes((prev) => (prev.includes(id) ? prev.filter((t) => t !== id) : [...prev, id]));
+  // One class type per post: a post is either individual or group, never both.
+  // Picking a type replaces the selection rather than adding to it.
+  const selectType = (id: string) => setClassTypes([id]);
 
   const onThumb = async (file?: File) => {
     if (!file) return;
@@ -481,14 +482,14 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ open, onOpenChange, e
                     )}
                   </div>
 
-                  {/* Class types (multi-select) */}
+                  {/* Class type (one per post) */}
                   <div className="space-y-2">
-                    <Label>Class type<Req /> <span className="font-normal text-muted-foreground">(select all you offer)</span></Label>
+                    <Label>Class type<Req /> <span className="font-normal text-muted-foreground">(pick one)</span></Label>
                     <div className="grid gap-3 sm:grid-cols-2">
                       {CLASS_TYPES.map((ct) => {
                         const active = classTypes.includes(ct.id);
                         return (
-                          <button type="button" key={ct.id} onClick={() => toggleType(ct.id) }
+                          <button type="button" key={ct.id} onClick={() => selectType(ct.id) }
                             className={`flex items-center gap-3 rounded-2xl border p-4 text-left transition-colors ${active ? 'border-primary bg-primary/[0.06]' : 'border-border/70 hover:bg-muted/50'}`}>
                             <ct.icon className={`h-5 w-5 ${active ? 'text-primary' : 'text-muted-foreground'}`} strokeWidth={1.75} />
                             <div>
@@ -567,11 +568,10 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ open, onOpenChange, e
                   {/* Availability calendar */}
                   <div className="space-y-2">
                     <Label>Availability<Req /></Label>
-                    {/* <p className="text-xs text-muted-foreground">
-                      Click a time to set your {durationMin}-min slot, or drag to set a custom length. Picking again moves the slot. Booked times are disabled. {slots.length === 1 ? 'Slot selected.' : 'No slot selected.'}
-                    </p> */}
+                    <p className="text-xs text-muted-foreground">
+                      Add one or more times — pick a day, set a slot, then pick another day to add more. Students choose one of these when they request the class. {slots.length === 0 ? 'No times added yet.' : `${slots.length} time${slots.length === 1 ? '' : 's'} added.`}
+                    </p>
                     <SlotPickerCalendar
-                      single
                       selected={slots}
                       onChange={setSlots}
                       busy={busy}

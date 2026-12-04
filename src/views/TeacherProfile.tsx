@@ -29,6 +29,7 @@ type TeacherDetail = {
   verified?: boolean;
   bio?: string;
   background?: string[];
+  completedClasses?: number;
 };
 
 interface TeacherProfileProps {
@@ -173,6 +174,11 @@ const TeacherProfile: React.FC<TeacherProfileProps> = ({ id: propId }) => {
                 )}
                 <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
                   <RatingBadge rating={teacher.rating} count={teacher.reviewCount} />
+                  {(teacher.completedClasses ?? 0) > 0 && (
+                    <span className="text-muted-foreground">
+                      <span className="font-semibold text-foreground">{teacher.completedClasses}</span> {teacher.completedClasses === 1 ? 'class' : 'classes'} completed
+                    </span>
+                  )}
                   {startingAt && (
                     <span className="text-muted-foreground">
                       From <span className="font-semibold text-foreground">{formatMoney(startingAt.amount, startingAt.currency)}</span> / class
@@ -213,13 +219,15 @@ const TeacherProfile: React.FC<TeacherProfileProps> = ({ id: propId }) => {
             </section>
           )}
 
-          {/* Classes */}
+          {/* Classes — all of the teacher's posts, newest first; past ones stay
+              listed (marked "Ended") so the profile reads like an activity feed. */}
           <section id="classes" className="scroll-mt-24 rounded-3xl border border-border/70 bg-card p-6 shadow-card">
-            <h2 className="type-section font-medium">Classes <span className="font-normal text-muted-foreground">({openClasses.length})</span></h2>
+            <h2 className="type-section font-medium">Classes <span className="font-normal text-muted-foreground">({posts.length})</span></h2>
             <div className="mt-4 space-y-3">
-              {openClasses.map((p) => {
+              {posts.map((p) => {
                 const duration = slotDurationLabel(p.timeSlots);
                 const date = slotDateLabel(p.timeSlots);
+                const ended = isPostExpired(p.timeSlots);
                 return (
                   <div
                     key={p.id}
@@ -227,10 +235,13 @@ const TeacherProfile: React.FC<TeacherProfileProps> = ({ id: propId }) => {
                     tabIndex={0}
                     onClick={(e) => { if (!(e.target as HTMLElement).closest('button')) setDetailPost(p); }}
                     onKeyDown={(e) => { if (e.key === 'Enter') setDetailPost(p); }}
-                    className="flex cursor-pointer flex-col gap-3 rounded-2xl border border-border/70 bg-background/40 p-4 transition-colors hover:border-primary/30 hover:bg-muted/40 sm:flex-row sm:items-center sm:justify-between"
+                    className={`flex cursor-pointer flex-col gap-3 rounded-2xl border border-border/70 bg-background/40 p-4 transition-colors hover:border-primary/30 hover:bg-muted/40 sm:flex-row sm:items-center sm:justify-between ${ended ? 'opacity-70' : ''}`}
                   >
                     <div className="min-w-0">
-                      <p className="font-medium">{p.title}</p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-medium">{p.title}</p>
+                        {ended && <Badge variant="outline" className="text-[10px] uppercase tracking-wide">Ended</Badge>}
+                      </div>
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
                         {p.subject && <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">{p.subject}</span>}
                         {p.grade && <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium">{p.grade}</span>}
@@ -242,13 +253,13 @@ const TeacherProfile: React.FC<TeacherProfileProps> = ({ id: propId }) => {
                         {date && <span className="flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5" />{date}</span>}
                       </div>
                     </div>
-                    {(canBook || isGuest) && (
+                    {!ended && (canBook || isGuest) && (
                       <Button size="sm" variant="hero" className="shrink-0" onClick={() => book(p)}>Book</Button>
                     )}
                   </div>
                 );
               })}
-              {openClasses.length === 0 && <p className="text-sm text-muted-foreground">No classes open right now. Check back soon.</p>}
+              {posts.length === 0 && <p className="text-sm text-muted-foreground">No classes posted yet.</p>}
             </div>
           </section>
 

@@ -44,6 +44,11 @@ interface MyPost {
 // A post is "past" once it has time slots and its last slot has ended.
 const latestEnd = (p: MyPost) => (p.timeSlots ?? []).reduce((m, s) => Math.max(m, new Date(s.endTime).getTime()), 0);
 const isPastPost = (p: MyPost) => (p.timeSlots?.length ?? 0) > 0 && latestEnd(p) < Date.now();
+// Editable only while at least one time is still ahead. Mirrors the server's
+// CLASS_IN_PAST rule, so an already-started class shows "Run again", not a
+// dead-end Edit. A post with no slots yet can still be edited.
+const canEditPost = (p: MyPost) =>
+  (p.timeSlots?.length ?? 0) === 0 || (p.timeSlots ?? []).some((s) => new Date(s.startTime).getTime() > Date.now());
 /** Still open, but its last time is within this window: nudge the teacher to add more. */
 const ENDING_SOON_MS = 48 * 60 * 60 * 1000;
 const isEndingSoon = (p: MyPost) => {
@@ -141,7 +146,7 @@ const TeacherPosts = () => {
               {slotDate && <span className="flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5" />{slotDate}</span>}
             </div>
 
-            {editable && isEndingSoon(p) && (
+            {editable && canEditPost(p) && isEndingSoon(p) && (
               <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-warning">
                 <AlertTriangle className="h-3.5 w-3.5" />
                 Last time is {formatDistanceToNow(new Date(latestEnd(p)), { addSuffix: true })}. Add more times to keep it visible.
@@ -151,7 +156,7 @@ const TeacherPosts = () => {
           </div>
 
           <div className="flex shrink-0 items-center gap-1">
-            {editable ? (
+            {editable && canEditPost(p) ? (
               <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openCreatePost(p.id, p)} title="Edit">
                 <Pencil className="h-4 w-4" />
               </Button>
@@ -160,9 +165,14 @@ const TeacherPosts = () => {
                 <Copy className="h-3.5 w-3.5" /> Run again
               </Button>
             )}
-            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => setConfirmPost(p)} disabled={deleting === p.id} title="Delete">
-              <Trash2 className="h-4 w-4" />
-            </Button>
+            {/* A class that has already started can't be edited or deleted:
+                it may carry bookings, payments and settlements, so it stays
+                on record. Mirrors the server's CLASS_IN_PAST guard. */}
+            {canEditPost(p) && (
+              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => setConfirmPost(p)} disabled={deleting === p.id} title="Delete">
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            )}
           </div>
         </div>
       </article>
