@@ -27,6 +27,14 @@ export async function GET(request: Request, { params }: { params: { studentId: s
     const box = new URL(request.url).searchParams.get("box") || "all";
 
     const postSelect = { select: { id: true, title: true, subject: true, type: true } };
+    // For a class request the student sent: lets the inbox show its true state
+    // and link to payment once accepted.
+    const bookingSelect = {
+      select: {
+        id: true, status: true, classType: true, fee: true, cancellationReason: true,
+        timeSlot: { select: { startTime: true, endTime: true } },
+      },
+    };
 
     const sentPromise = prisma.inquiry.findMany({
       where: { senderId: studentId },
@@ -34,6 +42,7 @@ export async function GET(request: Request, { params }: { params: { studentId: s
         receiver: { select: { id: true, firstName: true, lastName: true } },
         post: postSelect,
         timeSlots: true,
+        booking: bookingSelect,
       },
       orderBy: { createdAt: "desc" },
       take: 50,
@@ -45,6 +54,7 @@ export async function GET(request: Request, { params }: { params: { studentId: s
         sender: { select: { id: true, firstName: true, lastName: true } },
         post: postSelect,
         timeSlots: true,
+        booking: bookingSelect,
       },
       orderBy: { createdAt: "desc" },
       take: 50,

@@ -30,6 +30,14 @@ export async function cancelBooking(bookingId: string, reason?: string, cancelle
   const cutoff = booking.timeSlot.startTime.getTime() - (60 * 60 * 1000);
   if (Date.now() > cutoff) throw new Error("TOO_LATE_TO_CANCEL");
 
+  // A student withdrawing a request the teacher hadn't accepted: mark its inquiry
+  // withdrawn too (only when still pending, so offer/accepted inquiries are left
+  // alone).
+  await prisma.inquiry.updateMany({
+    where: { id: booking.inquiryId, status: "PENDING" },
+    data: { status: "CANCELLED" },
+  });
+
   // A booking the teacher hasn't accepted yet was never a confirmed class, so
   // cancelling it (by either side) is a full refund with no cancellation fee.
   const whoPaysFee = booking.status === "PENDING_CONFIRMATION" ? undefined : cancelledByUserId;
@@ -71,13 +79,18 @@ export async function cancelBooking(bookingId: string, reason?: string, cancelle
 export async function acceptPendingBooking(bookingId: string, teacherId: string) {
   const booking = await prisma.booking.findUnique({
     where: { id: bookingId },
-    select: { id: true, teacherId: true, studentId: true, status: true },
+    select: { id: true, teacherId: true, studentId: true, status: true, inquiryId: true },
   });
   if (!booking) throw new Error("NOT_FOUND");
   if (booking.teacherId !== teacherId) throw new Error("FORBIDDEN");
   if (booking.status !== "PENDING_CONFIRMATION") throw new Error("NOT_PENDING");
 
-  await prisma.booking.update({ where: { id: bookingId }, data: { status: "PENDING_PAYMENT" } });
+  // Flip the booking and its request inquiry together, so the Inquiries inbox
+  // and My Classes always read the same state.
+  await prisma.$transaction([
+    prisma.booking.update({ where: { id: bookingId }, data: { status: "PENDING_PAYMENT" } }),
+    prisma.inquiry.update({ where: { id: booking.inquiryId }, data: { status: "ACCEPTED" } }),
+  ]);
 
   await createNotification({
     userId: booking.studentId,
@@ -125,13 +138,15 @@ async function cancelUnpaidBooking(bookingId: string, reason: string) {
 export async function declinePendingBooking(bookingId: string, teacherId: string, reason?: string) {
   const booking = await prisma.booking.findUnique({
     where: { id: bookingId },
-    select: { id: true, teacherId: true, studentId: true, status: true },
+    select: { id: true, teacherId: true, studentId: true, status: true, inquiryId: true },
   });
   if (!booking) throw new Error("NOT_FOUND");
   if (booking.teacherId !== teacherId) throw new Error("FORBIDDEN");
   if (booking.status !== "PENDING_CONFIRMATION") throw new Error("NOT_PENDING");
 
   await cancelUnpaidBooking(bookingId, reason || "The teacher couldn't take this class");
+  // Mirror the decline onto the request inquiry so the inbox shows it declined.
+  await prisma.inquiry.update({ where: { id: booking.inquiryId }, data: { status: "REJECTED" } });
 
   await createNotification({
     userId: booking.studentId,

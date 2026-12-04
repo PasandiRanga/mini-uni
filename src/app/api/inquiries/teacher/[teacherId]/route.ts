@@ -31,8 +31,15 @@ export async function GET(
             where: { receiverId: teacherId },
             include: {
                 sender: { select: { id: true, firstName: true, lastName: true } },
-                post: { select: { id: true, title: true, subject: true } },
+                post: { select: { id: true, title: true, subject: true, type: true } },
                 timeSlots: true,
+                // For a request from a class post: lets the inbox accept/reject it.
+                booking: {
+                    select: {
+                        id: true, status: true, classType: true, fee: true, cancellationReason: true,
+                        timeSlot: { select: { startTime: true, endTime: true } },
+                    },
+                },
             },
             orderBy: { createdAt: "desc" },
             take: 50,
