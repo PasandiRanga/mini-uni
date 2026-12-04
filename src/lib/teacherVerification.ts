@@ -37,6 +37,9 @@ export function computeProfileCompletion(p: ProfileWithDocs) {
     // Someone not currently working has no employer to give.
     const needsEmployer = p.workingStatus !== "Not currently working";
     academicComplete = has(p.workingStatus) && has(p.profession) && (!needsEmployer || has(p.employer));
+  } else if (p.employmentStatus === "OTHER") {
+    // Free-text background is all we ask for.
+    academicComplete = has(p.otherBackground);
   }
 
   const steps = [

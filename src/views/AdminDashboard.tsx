@@ -621,6 +621,8 @@ const TeacherDetailDialog = ({
                     <Field label="Profession" value={a?.profession} />
                     <Field label="Employer" value={a?.employer} />
                   </>
+                ) : a?.employmentStatus === "OTHER" ? (
+                  <Field label="Background" value={a?.otherBackground} />
                 ) : null}
               </div>
             </section>

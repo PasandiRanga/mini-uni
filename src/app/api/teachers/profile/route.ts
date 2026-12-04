@@ -12,7 +12,7 @@ const EDITABLE_FIELDS = [
   // identity
   "idType",
   // academic / professional
-  "employmentStatus", "universityName", "universityCountry", "stream", "examYear", "workingStatus", "profession", "employer",
+  "employmentStatus", "universityName", "universityCountry", "stream", "examYear", "workingStatus", "profession", "employer", "otherBackground",
   // bank details
   "bankAccountName", "bankAccountNumber", "bankName", "bankBranch",
 ] as const;

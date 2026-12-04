@@ -181,7 +181,7 @@ model TeacherProfile {
   idType           String?  // NIC | LICENSE | PASSPORT
 
   // Academic / professional background (profile step 3)
-  employmentStatus String?  // STUDENT | UNDERGRADUATE | GRADUATE
+  employmentStatus String?  // STUDENT | UNDERGRADUATE | GRADUATE | OTHER
   universityName   String?  // for undergraduates; for school students, the school's name
   universityCountry String?
   stream           String?  // school students: A/L stream (Physical Science, Commerce, …)
@@ -189,6 +189,7 @@ model TeacherProfile {
   workingStatus    String?  // for graduates
   profession       String?
   employer         String?
+  otherBackground  String?  // free-text background, for the OTHER status
 
   // Bank details (for withdrawals — managed from Settings)
   bankAccountName   String?
