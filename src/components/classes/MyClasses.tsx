@@ -351,7 +351,10 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
     const canDecide = !preview && !isStudent && isPendingConfirm;
     // The student pays once the teacher has accepted the request.
     const canPay = !preview && isStudent && isAwaitingPayment && isFuture;
-    const canJoin = isFuture && !!b.googleMeetLink;
+    // Join only an active, paid class — never a cancelled, completed or
+    // disputed one, even if it still carries its Meet link and future time.
+    const canJoin = isFuture && !!b.googleMeetLink
+      && ['CONFIRMED', 'PAYMENT_COMPLETED', 'IN_PROGRESS'].includes(status);
     const cancellationCutoff = start ? new Date(start.getTime() - 60 * 60 * 1000) : null;
     const canCancel = isFuture
       && !!cancellationCutoff

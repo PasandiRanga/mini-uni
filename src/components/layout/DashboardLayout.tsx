@@ -17,6 +17,7 @@ import {
   LogOut,
   Plus,
   MoreHorizontal,
+  FileText,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import NotificationBell from "@/components/notifications/NotificationBell";
@@ -104,6 +105,7 @@ const DashboardLayout: React.FC<PropsWithChildren> = ({ children }) => {
     { id: "schedule", label: "Schedule", icon: Calendar },
     { id: "classes", label: "Classes", icon: BookOpen },
     { id: "teachers", label: "My Teachers", icon: GraduationCap },
+    { id: "posts", label: "My Posts", icon: FileText },
     { id: "inquiries", label: "Inquiries", icon: MessageSquare },
     { id: "wallet", label: "Wallet", icon: Wallet },
     { id: "settings", label: "Settings", icon: Settings },
@@ -119,7 +121,7 @@ const DashboardLayout: React.FC<PropsWithChildren> = ({ children }) => {
   const sidebarSections: SidebarSection[] = [
     { items: [byId("overview")] },
     { label: "Learning", items: [byId("classes"), byId("teachers"), byId("schedule")] },
-    { label: "Community", items: [byId("explore"), { ...byId("inquiries"), badge: inquiryUnreadCount }] },
+    { label: "Community", items: [byId("explore"), byId("posts"), { ...byId("inquiries"), badge: inquiryUnreadCount }] },
     { label: "Account", items: [byId("wallet"), byId("settings")] },
   ];
 

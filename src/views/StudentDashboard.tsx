@@ -16,6 +16,7 @@ import MiniCalendar from "@/components/calendar/MiniCalendar";
 import StudentWallet from "@/components/student/StudentWallet";
 import StudentInquiries from "@/components/student/StudentInquiries";
 import MyTeachers from "@/components/student/MyTeachers";
+import TeacherPosts from "@/components/teacher/TeacherPosts";
 import DashboardLayout, { useDashboard } from '@/components/layout/DashboardLayout';
 
 import { useStudentDashboard } from "@/hooks/useStudentDashboard";
@@ -62,6 +63,8 @@ const DashboardContent = () => {
   if (activeTab === 'wallet') return <StudentWallet />;
 
   if (activeTab === 'inquiries') return <StudentInquiries />;
+
+  if (activeTab === 'posts') return <TeacherPosts />;
 
   if (activeTab === 'teachers') return <MyTeachers teachers={myTeachers} loading={statsLoading} />;
 

@@ -565,13 +565,14 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ open, onOpenChange, e
                     </div>
                   </div>
 
-                  {/* Availability calendar */}
+                  {/* Availability — simple time-slot rows, same as a student request */}
                   <div className="space-y-2">
                     <Label>Availability<Req /></Label>
                     <p className="text-xs text-muted-foreground">
-                      Add one or more times — pick a day, set a slot, then pick another day to add more. Students choose one of these when they request the class. {slots.length === 0 ? 'No times added yet.' : `${slots.length} time${slots.length === 1 ? '' : 's'} added.`}
+                      Add one or more times. Students choose one of these when they request the class. {slots.length === 0 ? 'No times added yet.' : `${slots.length} time${slots.length === 1 ? '' : 's'} added.`}
                     </p>
                     <SlotPickerCalendar
+                      compact
                       selected={slots}
                       onChange={setSlots}
                       busy={busy}

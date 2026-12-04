@@ -37,9 +37,29 @@ const NotificationBell = () => {
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const router = useRouter();
   const { user } = useAuth();
-  // Inquiry notifications open the Inquiries tab of the reader's dashboard.
-  const inquiriesHref =
-    user?.role === "TEACHER" ? "/teacher/dashboard?tab=inquiries" : user?.role === "STUDENT" ? "/student/dashboard?tab=inquiries" : null;
+
+  // The reader's dashboard, and which tab each notification type opens within it.
+  const dashboardBase =
+    user?.role === "TEACHER" ? "/teacher/dashboard" : user?.role === "STUDENT" ? "/student/dashboard" : null;
+  const NOTIF_TAB: Record<string, string> = {
+    INQUIRY_RECEIVED: "inquiries",
+    SLOT_CONFIRMED: "classes",
+    BOOKING_CONFIRMED: "classes",
+    BOOKING_CANCELLED: "classes",
+    MEETING_LINK_CREATED: "classes",
+    CLASS_COMPLETION: "classes",
+    PAYMENT_SUCCESS: "wallet",
+    TOPUP_SUBMITTED: "wallet",
+    TOPUP_REVIEWED: "wallet",
+    VERIFICATION_STATUS: "overview",
+  };
+  // Where a notification takes the reader, or null if there's nowhere to go.
+  const hrefFor = (type: string): string | null => {
+    if (!dashboardBase) return null;
+    const tab = NOTIF_TAB[type];
+    if (!tab) return null;
+    return tab === "overview" ? dashboardBase : `${dashboardBase}?tab=${tab}`;
+  };
 
   const load = useCallback(async () => {
     try {
@@ -142,13 +162,14 @@ const NotificationBell = () => {
                 <li
                   key={n.id}
                   onClick={(e) => {
-                    if (n.type !== "INQUIRY_RECEIVED" || !inquiriesHref || (e.target as HTMLElement).closest("button")) return;
+                    const href = hrefFor(n.type);
+                    if (!href || (e.target as HTMLElement).closest("button")) return;
                     if (!n.isRead) markRead(n.id);
                     setOpen(false);
-                    router.push(inquiriesHref);
+                    router.push(href);
                   }}
                   className={`flex gap-3 px-4 py-3 transition-colors ${n.isRead ? "" : "bg-primary/[0.04]"} ${
-                    n.type === "INQUIRY_RECEIVED" && inquiriesHref ? "cursor-pointer hover:bg-muted/50" : ""
+                    hrefFor(n.type) ? "cursor-pointer hover:bg-muted/50" : ""
                   }`}
                 >
                   <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.isRead ? "bg-transparent" : "bg-primary"}`} />
