@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import React, { useEffect, useState, useCallback } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import {
   AlertDialog,
@@ -111,12 +112,23 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
   const [view, setView] = useState<ViewId>('upcoming');
   const [showAll, setShowAll] = useState(false);
   const [toCancel, setToCancel] = useState<Booking | null>(null);
+  const [cancelReason, setCancelReason] = useState('');
   const [cancelling, setCancelling] = useState(false);
   const [toRate, setToRate] = useState<Booking | null>(null);
   const [toReport, setToReport] = useState<Booking | null>(null);
   const [toAnswer, setToAnswer] = useState<Booking | null>(null);
   const { toast } = useToast();
   const isStudent = user?.role === 'STUDENT';
+  const searchParams = useSearchParams();
+
+  // Let a link preselect a sub-view, e.g. a "class cancelled" notification
+  // opens straight on the Cancelled list (?view=cancelled). Preview mode
+  // always shows Upcoming, so it ignores this.
+  useEffect(() => {
+    if (preview) return;
+    const v = (searchParams?.get('view') || '').toLowerCase();
+    if (VIEWS.some((view) => view.id === v)) setView(v as ViewId);
+  }, [preview, searchParams]);
 
   const fetchBookings = useCallback(async () => {
     if (!user) return;
@@ -168,12 +180,14 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
 
   const handleCancel = async () => {
     if (!toCancel) return;
+    const reason = cancelReason.trim();
+    if (!reason) return; // a reason is required
     setCancelling(true);
     try {
       const res = await fetch(`/api/bookings/${toCancel.id}/cancel`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({}),
+        body: JSON.stringify({ reason }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || 'Failed to cancel the class');
@@ -192,6 +206,7 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
               : 'The time slot is free again.',
       });
       setToCancel(null);
+      setCancelReason('');
       fetchBookings();
     } catch (err: any) {
       toast({ title: "Couldn't cancel", description: err?.message || 'Try again', variant: 'destructive' });
@@ -667,7 +682,7 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
         </AlertDialogContent>
       </AlertDialog>
 
-      <AlertDialog open={!!toCancel} onOpenChange={(o) => { if (!o && !cancelling) setToCancel(null); }}>
+      <AlertDialog open={!!toCancel} onOpenChange={(o) => { if (!o && !cancelling) { setToCancel(null); setCancelReason(''); } }}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Cancel this class?</AlertDialogTitle>
@@ -678,13 +693,21 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
                 : user?.role === 'STUDENT'
                   ? `. A 10% cancellation fee (${toCancel?.fee != null ? formatMoney(Number(toCancel.fee) * 0.1, currency) : '10%'}) is kept, and the remaining amount goes back to your wallet.`
                   : `. The student is refunded in full, and a 10% cancellation fee (${toCancel?.fee != null ? formatMoney(Number(toCancel.fee) * 0.1, currency) : '10%'}) is deducted from your wallet.`}
+              {' '}Let {user?.role === 'STUDENT' ? 'the teacher' : 'the student'} know why — a reason is required.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <textarea
+            value={cancelReason}
+            onChange={(e) => setCancelReason(e.target.value)}
+            placeholder="Reason for cancelling"
+            rows={3}
+            className="w-full resize-none rounded-xl border border-border/70 bg-background px-3 py-2 text-sm focus:border-primary focus:outline-none"
+          />
           <AlertDialogFooter>
             <AlertDialogCancel disabled={cancelling}>Keep the class</AlertDialogCancel>
             <AlertDialogAction
               onClick={(e) => { e.preventDefault(); handleCancel(); }}
-              disabled={cancelling}
+              disabled={cancelling || !cancelReason.trim()}
             >
               {cancelling && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Cancel class

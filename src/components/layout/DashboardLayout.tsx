@@ -113,7 +113,8 @@ const DashboardLayout: React.FC<PropsWithChildren> = ({ children }) => {
 
   const goTab = (id: string) => {
     setActiveTab(id);
-    router.push(`/student/dashboard?tab=${id}`);
+    // Overview lands on the bare dashboard URL; other tabs stay linkable.
+    router.push(id === "overview" ? "/student/dashboard" : `/student/dashboard?tab=${id}`);
   };
 
   // Same links as the mobile dock, grouped for the desktop sidebar.
