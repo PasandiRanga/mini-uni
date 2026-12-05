@@ -58,6 +58,23 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "You can't book your own class" }, { status: 400 });
     }
 
+    // One live request/booking per post: a student who's already requested or
+    // booked this class can't send another until that one is cancelled or done.
+    const existing = await prisma.booking.findFirst({
+      where: {
+        studentId: user.id,
+        status: { notIn: ["CANCELLED", "COMPLETED", "DISPUTED"] },
+        inquiry: { postId: post.id },
+      },
+      select: { id: true },
+    });
+    if (existing) {
+      return NextResponse.json(
+        { error: "You've already requested this class.", code: "ALREADY_BOOKED" },
+        { status: 409 }
+      );
+    }
+
     const slot = post.timeSlots.find((s) => s.id === timeSlotId);
     if (!slot) {
       return NextResponse.json({ error: "That time slot doesn't belong to this class" }, { status: 400 });

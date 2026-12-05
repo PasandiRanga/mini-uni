@@ -19,6 +19,9 @@ import PostActions from "@/components/post/PostActions";
 import PostDetail, { type DetailPost } from "@/components/post/PostDetail";
 import RespondDialog, { type RespondablePost } from "@/components/post/RespondDialog";
 import { useMyResponses } from "@/hooks/useMyResponses";
+import { useMyBookedPosts, bookedLabel } from "@/hooks/useMyBookedPosts";
+import { useStudents } from "@/hooks/useStudents";
+import { StudentCard } from "@/components/student/StudentCard";
 import { useTeachers, teacherSearchTerm } from "@/hooks/useTeachers";
 import { TeacherCard } from "@/components/teacher/TeacherCard";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -67,6 +70,7 @@ const ExploreContent: React.FC = () => {
   const [bookPost, setBookPost] = useState<BookablePost | null>(null);
   const [respondPost, setRespondPost] = useState<RespondablePost | null>(null);
   const { hasResponded, markResponded } = useMyResponses();
+  const { bookingStatusFor, markBooked } = useMyBookedPosts();
   // The post whose full details are open; `id` alone is enough to load it.
   const [detailPost, setDetailPost] = useState<(Partial<DetailPost> & { id: string }) | null>(null);
   // Clicking a card opens its details, except on its own buttons and links.
@@ -174,9 +178,16 @@ const ExploreContent: React.FC = () => {
       });
   }, [posts, searchQuery, selectedSubject, postType, grade, minPrice, maxPrice, classType]);
 
-  // The "Teachers" tab lists teacher people (not their posts), ordered by rating.
+  // Within the Teachers / Students tabs, switch between their posts and the list
+  // of people. Both tabs open on posts; switching top tab resets to posts.
+  const [peopleView, setPeopleView] = useState<"posts" | "people">("posts");
+  useEffect(() => { setPeopleView("posts"); }, [postType]);
+  const onPeopleTab = postType === "teachers" || postType === "students";
+  const showPeople = onPeopleTab && peopleView === "people";
+
+  // The directories of teacher / student people (not their posts).
   const { teachers, isLoading: isLoadingTeachers } = useTeachers();
-  const showTeachers = postType === "teachers";
+  const { students, isLoading: isLoadingStudents } = useStudents();
   const filteredTeachers = useMemo(() => {
     return teachers.filter((t) => {
       if (searchQuery) {
@@ -192,6 +203,19 @@ const ExploreContent: React.FC = () => {
     });
     // /api/teachers already returns the list rating-ordered, and filter keeps that order.
   }, [teachers, searchQuery, selectedSubject, grade, minPrice, maxPrice]);
+
+  const filteredStudents = useMemo(() => {
+    return students.filter((s) => {
+      if (searchQuery) {
+        const hay = `${s.firstName} ${s.lastName} ${(s.interests || []).join(" ")}`.toLowerCase();
+        if (!hay.includes(teacherSearchTerm(searchQuery))) return false;
+      }
+      if (selectedSubject !== ALL_SUBJECTS && !(s.interests || []).some((i) => i.toLowerCase().includes(teacherSearchTerm(selectedSubject)))) return false;
+      if (grade && !(s.grade || "").toLowerCase().includes(splitGrade(grade).level.toLowerCase())) return false;
+      return true;
+    });
+    // /api/students already orders by how active each student is; filter keeps it.
+  }, [students, searchQuery, selectedSubject, grade]);
 
   return (
     <div className="pt-2">
@@ -301,7 +325,7 @@ const ExploreContent: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className={`space-y-2 lg:col-span-3 ${showTeachers ? "hidden" : ""}`}>
+                    <div className={`space-y-2 lg:col-span-3 ${showPeople ? "hidden" : ""}`}>
                       <label className="text-xs font-medium text-muted-foreground">Class type</label>
                       <div className="flex flex-wrap gap-2">
                         {Object.entries(CLASS_TYPE_LABELS).map(([value, label]) => {
@@ -345,7 +369,7 @@ const ExploreContent: React.FC = () => {
               </div>
 
               <div className="flex items-center gap-3">
-                {!showTeachers && (
+                {!showPeople && (
                   <div className="flex rounded-full bg-muted p-1">
                     <button onClick={() => setViewType('grid')} className={`rounded-full p-2 transition-all ${viewType === 'grid' ? 'bg-card shadow-soft text-primary' : 'text-muted-foreground'}`} title="Grid View"><LayoutGrid className="h-4 w-4" /></button>
                     <button onClick={() => setViewType('compact')} className={`rounded-full p-2 transition-all ${viewType === 'compact' ? 'bg-card shadow-soft text-primary' : 'text-muted-foreground'}`} title="Compact View"><LayoutList className="h-4 w-4" /></button>
@@ -358,7 +382,22 @@ const ExploreContent: React.FC = () => {
               </div>
             </div>
 
-            {showTeachers ? (
+            {/* Sub-tabs on the Teachers / Students tabs: their posts, or the people. */}
+            {onPeopleTab && (
+              <div className="mb-6 flex rounded-full border border-border/60 bg-muted/60 p-1 sm:w-fit">
+                {([['posts', postType === 'teachers' ? 'Teacher posts' : 'Student posts'], ['people', postType === 'teachers' ? 'Teachers' : 'Students']] as const).map(([id, label]) => (
+                  <button
+                    key={id}
+                    onClick={() => setPeopleView(id)}
+                    className={`flex-1 rounded-full px-5 py-1.5 text-sm font-medium transition-all duration-300 sm:flex-none ${peopleView === id ? 'bg-card shadow-soft' : 'text-muted-foreground hover:text-foreground'}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {showPeople && postType === "teachers" ? (
               <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
                 {isLoadingTeachers && (
                   <p className="col-span-full py-10 text-center text-muted-foreground">Loading teachers…</p>
@@ -368,6 +407,18 @@ const ExploreContent: React.FC = () => {
                 )}
                 {filteredTeachers.map((t) => (
                   <TeacherCard key={t.id} teacher={t} onView={() => router.push(`/teachers/${t.id}`)} />
+                ))}
+              </div>
+            ) : showPeople && postType === "students" ? (
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {isLoadingStudents && (
+                  <p className="col-span-full py-10 text-center text-muted-foreground">Loading students…</p>
+                )}
+                {!isLoadingStudents && filteredStudents.length === 0 && (
+                  <p className="col-span-full py-10 text-center text-muted-foreground">No students found matching your filters.</p>
+                )}
+                {filteredStudents.map((s) => (
+                  <StudentCard key={s.id} student={s} onView={() => router.push(`/students/${s.id}`)} />
                 ))}
               </div>
             ) : (
@@ -488,9 +539,22 @@ const ExploreContent: React.FC = () => {
                     <div className="flex flex-1 flex-col p-6">
                       <div className="mb-4 flex items-start justify-between gap-3">
                         <div className="flex items-center gap-3">
-                          <div className="flex h-12 w-12 items-center justify-center rounded-xl gradient-hero text-lg font-semibold text-primary-foreground">{authorName.split(' ').map(n => n[0]).slice(0, 2).join('')}</div>
+                          <button
+                            type="button"
+                            onClick={() => post.user && router.push(`${isTeacherPost ? '/teachers' : '/students'}/${post.user.id}`)}
+                            className="flex h-12 w-12 items-center justify-center rounded-xl gradient-hero text-lg font-semibold text-primary-foreground transition-transform hover:scale-105"
+                            aria-label={`View ${authorName}`}
+                          >
+                            {authorName.split(' ').map(n => n[0]).slice(0, 2).join('')}
+                          </button>
                           <div>
-                            <span className="font-semibold">{authorName}</span>
+                            <button
+                              type="button"
+                              onClick={() => post.user && router.push(`${isTeacherPost ? '/teachers' : '/students'}/${post.user.id}`)}
+                              className="font-semibold transition-colors hover:text-primary"
+                            >
+                              {authorName}
+                            </button>
                             <p className="text-xs text-muted-foreground">{isTeacherPost ? 'Teacher' : 'Student'}</p>
                           </div>
                         </div>
@@ -535,11 +599,16 @@ const ExploreContent: React.FC = () => {
 
                           if (isOwner) return <span className="text-[10px] uppercase font-bold text-muted-foreground">My Post</span>;
 
-                          if (userRole === 'STUDENT' && postType === 'TEACHER_OFFERING') return (
-                            <Button size="sm" variant="hero" className="h-8 px-3 text-xs" onClick={() => setBookPost(post as unknown as BookablePost)}>
-                              Request class
-                            </Button>
-                          );
+                          if (userRole === 'STUDENT' && postType === 'TEACHER_OFFERING') {
+                            const booked = bookingStatusFor(post.id);
+                            return booked ? (
+                              <span className="inline-flex items-center gap-1 text-xs font-medium text-success"><Check className="h-3.5 w-3.5" /> {bookedLabel(booked)}</span>
+                            ) : (
+                              <Button size="sm" variant="hero" className="h-8 px-3 text-xs" onClick={() => setBookPost(post as unknown as BookablePost)}>
+                                Request class
+                              </Button>
+                            );
+                          }
 
                           if (userRole === 'TEACHER' && postType === 'STUDENT_REQUEST') return (
                             hasResponded(post.id) ? (
@@ -587,7 +656,7 @@ const ExploreContent: React.FC = () => {
         post={bookPost}
         open={!!bookPost}
         onOpenChange={(o) => !o && setBookPost(null)}
-        onBooked={fetchPosts}
+        onBooked={() => { if (bookPost) markBooked(bookPost.id); fetchPosts(); }}
       />
     </div>
   );

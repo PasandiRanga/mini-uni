@@ -10,12 +10,13 @@ export async function GET(request: Request) {
         const { searchParams } = new URL(request.url);
         const type = searchParams.get("type");
         const subject = searchParams.get("subject");
-        const teacherId = searchParams.get("teacherId");
+        // `userId` filters by any author; `teacherId` is the older alias for it.
+        const authorId = searchParams.get("userId") || searchParams.get("teacherId");
 
         const where: any = { isActive: true };
         if (type) where.type = type;
         if (subject) where.subject = subject;
-        if (teacherId) where.userId = teacherId;
+        if (authorId) where.userId = authorId;
 
         // Optional: a signed-in viewer also learns which posts they've liked.
         const { getSessionFromRequest } = await import("@/lib/auth");
@@ -25,7 +26,7 @@ export async function GET(request: Request) {
         // Classes only go public once their teacher is approved (this also hides
         // any posted before approval was required). Student requests always
         // show, and a teacher still sees their own posts.
-        if (!(teacherId && teacherId === viewerId)) {
+        if (!(authorId && authorId === viewerId)) {
             where.OR = [
                 { type: { not: "TEACHER_OFFERING" } },
                 { user: { teacherProfile: { verificationStatus: "APPROVED" } } },

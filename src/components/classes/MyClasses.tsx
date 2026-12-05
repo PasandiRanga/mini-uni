@@ -122,12 +122,14 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
   const searchParams = useSearchParams();
 
   // Let a link preselect a sub-view, e.g. a "class cancelled" notification
-  // opens straight on the Cancelled list (?view=cancelled). Preview mode
-  // always shows Upcoming, so it ignores this.
+  // opens straight on the Cancelled list (?view=cancelled). Any navigation
+  // without a valid view param falls back to Upcoming, so moving from a
+  // cancelled link to a plain classes link (e.g. "class link ready") lands
+  // on Upcoming rather than staying on Cancelled. Preview mode ignores this.
   useEffect(() => {
     if (preview) return;
     const v = (searchParams?.get('view') || '').toLowerCase();
-    if (VIEWS.some((view) => view.id === v)) setView(v as ViewId);
+    setView(VIEWS.some((view) => view.id === v) ? (v as ViewId) : 'upcoming');
   }, [preview, searchParams]);
 
   const fetchBookings = useCallback(async () => {

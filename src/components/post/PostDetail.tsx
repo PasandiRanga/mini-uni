@@ -17,6 +17,7 @@ import PostActions, { CommentThread } from "@/components/post/PostActions";
 import BookClassModal, { type BookablePost } from "@/components/post/BookClassModal";
 import RespondDialog from "@/components/post/RespondDialog";
 import { useMyResponses } from "@/hooks/useMyResponses";
+import { useMyBookedPosts, bookedLabel } from "@/hooks/useMyBookedPosts";
 
 interface DetailSlot {
   id: string;
@@ -40,6 +41,9 @@ export interface DetailPost {
   classTypes?: string[];
   maxStudents?: number | null;
   thumbnailUrl?: string | null;
+  // Student requests encode the budget in `syllabus` (JSON) and/or ratePerHour.
+  syllabus?: string | null;
+  ratePerHour?: number | string | null;
   createdAt?: string;
   timeSlots?: DetailSlot[];
   likeCount?: number;
@@ -94,6 +98,7 @@ const PostDetail = ({ postId, initialPost, onNavigate }: PostDetailProps) => {
   const [bookPost, setBookPost] = useState<BookablePost | null>(null);
   const [respondOpen, setRespondOpen] = useState(false);
   const { hasResponded, markResponded } = useMyResponses();
+  const { bookingStatusFor, markBooked } = useMyBookedPosts();
   const [commentCount, setCommentCount] = useState(initialPost?.commentCount ?? 0);
   const commentsRef = useRef<HTMLElement>(null);
 
@@ -177,6 +182,14 @@ const PostDetail = ({ postId, initialPost, onNavigate }: PostDetailProps) => {
       );
     }
     if (role === "STUDENT" && isTeacherPost) {
+      const booked = bookingStatusFor(post.id);
+      if (booked) {
+        return (
+          <p className="flex items-center justify-center gap-1.5 rounded-full border border-success/30 bg-success/10 px-4 py-2 text-sm font-medium text-success">
+            <Check className="h-4 w-4" /> {bookedLabel(booked)}
+          </p>
+        );
+      }
       return (
         <Button variant="hero" className="w-full" disabled={upcoming.length === 0} onClick={() => setBookPost(post as unknown as BookablePost)}>
           {upcoming.length === 0 ? "No upcoming times" : "Request class"}
@@ -233,8 +246,8 @@ const PostDetail = ({ postId, initialPost, onNavigate }: PostDetailProps) => {
                 {initials}
               </div>
               <div className="min-w-0">
-                {isTeacherPost && post.user ? (
-                  <button type="button" onClick={() => go(`/teachers/${post.user!.id}`)} className="block truncate font-semibold hover:text-primary">
+                {post.user ? (
+                  <button type="button" onClick={() => go(`${isTeacherPost ? "/teachers" : "/students"}/${post.user!.id}`)} className="block truncate font-semibold hover:text-primary">
                     {authorName}
                   </button>
                 ) : (
@@ -370,7 +383,7 @@ const PostDetail = ({ postId, initialPost, onNavigate }: PostDetailProps) => {
         post={bookPost}
         open={!!bookPost}
         onOpenChange={(o) => !o && setBookPost(null)}
-        onBooked={load}
+        onBooked={() => { if (bookPost) markBooked(bookPost.id); load(); }}
       />
     </div>
   );
