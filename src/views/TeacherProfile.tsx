@@ -8,13 +8,14 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
-import { BadgeCheck, CalendarDays, Clock, GraduationCap, Mail } from "lucide-react";
+import { BadgeCheck, CalendarDays, Check, Clock, GraduationCap, Mail } from "lucide-react";
 import { InquiryDialog } from "@/components/teachers/InquiryDialog";
 import { RatingBadge, Stars } from "@/components/reviews/StarRating";
 import BookClassModal, { type BookablePost } from "@/components/post/BookClassModal";
 import PostDetail, { type DetailPost } from "@/components/post/PostDetail";
 import { CLASS_TYPE_LABELS, isPostExpired, slotDateLabel, slotDurationLabel } from "@/components/post/postCardBits";
 import { formatMoney } from "@/lib/currency";
+import { useMyBookedPosts, bookedLabel } from "@/hooks/useMyBookedPosts";
 import { format } from "date-fns";
 
 type PublicReview = { id: string; rating: number; comment: string | null; createdAt: string; author: string; subject: string | null };
@@ -49,6 +50,7 @@ const TeacherProfile: React.FC<TeacherProfileProps> = ({ id: propId }) => {
   const { user, isAuthenticated } = useAuth();
   const isGuest = !isAuthenticated;
   const canBook = user?.role === 'STUDENT' && user.id !== id;
+  const { bookingStatusFor, markBooked } = useMyBookedPosts();
   const { toast } = useToast();
   const router = useRouter();
 
@@ -254,7 +256,11 @@ const TeacherProfile: React.FC<TeacherProfileProps> = ({ id: propId }) => {
                       </div>
                     </div>
                     {!ended && (canBook || isGuest) && (
-                      <Button size="sm" variant="hero" className="shrink-0" onClick={() => book(p)}>Book</Button>
+                      bookingStatusFor(p.id) ? (
+                        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-success"><Check className="h-3.5 w-3.5" /> {bookedLabel(bookingStatusFor(p.id)!)}</span>
+                      ) : (
+                        <Button size="sm" variant="hero" className="shrink-0" onClick={() => book(p)}>Book</Button>
+                      )
                     )}
                   </div>
                 );
@@ -305,7 +311,7 @@ const TeacherProfile: React.FC<TeacherProfileProps> = ({ id: propId }) => {
         post={bookPost}
         open={!!bookPost}
         onOpenChange={(o) => !o && setBookPost(null)}
-        onBooked={fetchPosts}
+        onBooked={() => { if (bookPost) markBooked(bookPost.id); fetchPosts(); }}
       />
       <InquiryDialog
         isOpen={isInquiryOpen}
