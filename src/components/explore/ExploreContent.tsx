@@ -24,6 +24,8 @@ import { useStudents } from "@/hooks/useStudents";
 import { StudentCard } from "@/components/student/StudentCard";
 import { useTeachers, teacherSearchTerm } from "@/hooks/useTeachers";
 import { TeacherCard } from "@/components/teacher/TeacherCard";
+import TeacherProfile from "@/views/TeacherProfile";
+import StudentProfile from "@/views/StudentProfile";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
   Check,
@@ -37,6 +39,7 @@ import {
   Clock,
   CalendarDays,
   ChevronDown,
+  ArrowLeft,
   X,
 } from "lucide-react";
 
@@ -71,6 +74,9 @@ const ExploreContent: React.FC = () => {
   const [respondPost, setRespondPost] = useState<RespondablePost | null>(null);
   const { hasResponded, markResponded } = useMyResponses();
   const { bookingStatusFor, markBooked } = useMyBookedPosts();
+  // A teacher/student profile opened inline, so it stays in this content area
+  // instead of navigating away to the standalone /teachers or /students page.
+  const [viewPerson, setViewPerson] = useState<{ id: string; type: "teacher" | "student" } | null>(null);
   // The post whose full details are open; `id` alone is enough to load it.
   const [detailPost, setDetailPost] = useState<(Partial<DetailPost> & { id: string }) | null>(null);
   // Clicking a card opens its details, except on its own buttons and links.
@@ -216,6 +222,22 @@ const ExploreContent: React.FC = () => {
     });
     // /api/students already orders by how active each student is; filter keeps it.
   }, [students, searchQuery, selectedSubject, grade]);
+
+  // A profile opened from a card or a post author stays in this content area.
+  if (viewPerson) {
+    return (
+      <div className="page-container py-6">
+        <div className="mx-auto max-w-3xl">
+          <Button variant="ghost" className="mb-4 gap-2 pl-2" onClick={() => setViewPerson(null)}>
+            <ArrowLeft className="h-4 w-4" /> Back to Explore
+          </Button>
+          {viewPerson.type === "teacher"
+            ? <TeacherProfile id={viewPerson.id} embedded />
+            : <StudentProfile id={viewPerson.id} embedded />}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="pt-2">
@@ -397,6 +419,27 @@ const ExploreContent: React.FC = () => {
               </div>
             )}
 
+            {/* Subject filter for the people lists. */}
+            {showPeople && (
+              <div className="mb-6 flex flex-wrap items-center gap-2">
+                <span className="text-sm text-muted-foreground">Filter by subject</span>
+                <Select value={selectedSubject} onValueChange={setSelectedSubject}>
+                  <SelectTrigger className="h-10 w-full rounded-full border-border/70 bg-card shadow-soft sm:w-60">
+                    <SelectValue placeholder="All subjects" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ALL_SUBJECTS}>{ALL_SUBJECTS}</SelectItem>
+                    {levelSubjects.map((subject) => <SelectItem key={subject} value={subject}>{subject}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                {selectedSubject !== ALL_SUBJECTS && (
+                  <Button variant="ghost" size="sm" className="h-9 rounded-full text-muted-foreground" onClick={() => setSelectedSubject(ALL_SUBJECTS)}>
+                    <X className="mr-1 h-3.5 w-3.5" /> Clear
+                  </Button>
+                )}
+              </div>
+            )}
+
             {showPeople && postType === "teachers" ? (
               <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
                 {isLoadingTeachers && (
@@ -406,7 +449,7 @@ const ExploreContent: React.FC = () => {
                   <p className="col-span-full py-10 text-center text-muted-foreground">No teachers found matching your filters.</p>
                 )}
                 {filteredTeachers.map((t) => (
-                  <TeacherCard key={t.id} teacher={t} onView={() => router.push(`/teachers/${t.id}`)} />
+                  <TeacherCard key={t.id} teacher={t} onView={() => setViewPerson({ id: t.id, type: "teacher" })} />
                 ))}
               </div>
             ) : showPeople && postType === "students" ? (
@@ -418,7 +461,7 @@ const ExploreContent: React.FC = () => {
                   <p className="col-span-full py-10 text-center text-muted-foreground">No students found matching your filters.</p>
                 )}
                 {filteredStudents.map((s) => (
-                  <StudentCard key={s.id} student={s} onView={() => router.push(`/students/${s.id}`)} />
+                  <StudentCard key={s.id} student={s} onView={() => setViewPerson({ id: s.id, type: "student" })} />
                 ))}
               </div>
             ) : (
@@ -541,7 +584,7 @@ const ExploreContent: React.FC = () => {
                         <div className="flex items-center gap-3">
                           <button
                             type="button"
-                            onClick={() => post.user && router.push(`${isTeacherPost ? '/teachers' : '/students'}/${post.user.id}`)}
+                            onClick={() => post.user && setViewPerson({ id: post.user.id, type: isTeacherPost ? "teacher" : "student" })}
                             className="flex h-12 w-12 items-center justify-center rounded-xl gradient-hero text-lg font-semibold text-primary-foreground transition-transform hover:scale-105"
                             aria-label={`View ${authorName}`}
                           >
@@ -550,7 +593,7 @@ const ExploreContent: React.FC = () => {
                           <div>
                             <button
                               type="button"
-                              onClick={() => post.user && router.push(`${isTeacherPost ? '/teachers' : '/students'}/${post.user.id}`)}
+                              onClick={() => post.user && setViewPerson({ id: post.user.id, type: isTeacherPost ? "teacher" : "student" })}
                               className="font-semibold transition-colors hover:text-primary"
                             >
                               {authorName}

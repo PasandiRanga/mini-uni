@@ -35,9 +35,11 @@ type TeacherDetail = {
 
 interface TeacherProfileProps {
   id?: string;
+  /** Rendered inside another layout (e.g. the dashboard): no Navbar/Footer. */
+  embedded?: boolean;
 }
 
-const TeacherProfile: React.FC<TeacherProfileProps> = ({ id: propId }) => {
+const TeacherProfile: React.FC<TeacherProfileProps> = ({ id: propId, embedded = false }) => {
   const params = useParams();
   const id = propId || params?.id as string;
   const [teacher, setTeacher] = useState<TeacherDetail | null>(null);
@@ -128,32 +130,32 @@ const TeacherProfile: React.FC<TeacherProfileProps> = ({ id: propId }) => {
   };
 
   if (notFound) return (
-    <div className="min-h-screen bg-background">
-      <Navbar />
-      <main className="container mx-auto px-4 py-16 text-center">
+    <div className={embedded ? "" : "min-h-screen bg-background"}>
+      {!embedded && <Navbar />}
+      <main className={embedded ? "px-1 py-10 text-center" : "container mx-auto px-4 py-16 text-center"}>
         <h1 className="type-title">Teacher not found</h1>
         <p className="mt-2 text-muted-foreground">This teacher isn&apos;t available right now.</p>
         <Button className="mt-6" variant="hero" onClick={() => router.push('/teachers')}>Browse teachers</Button>
       </main>
-      <Footer />
+      {!embedded && <Footer />}
     </div>
   );
 
   if (!teacher) return (
-    <div className="min-h-screen bg-background">
-      <Navbar />
-      <main className="container mx-auto px-4 py-8 text-muted-foreground">Loading…</main>
-      <Footer />
+    <div className={embedded ? "" : "min-h-screen bg-background"}>
+      {!embedded && <Navbar />}
+      <main className={embedded ? "px-1 py-8 text-muted-foreground" : "container mx-auto px-4 py-8 text-muted-foreground"}>Loading…</main>
+      {!embedded && <Footer />}
     </div>
   );
 
   const fullName = `${teacher.firstName} ${teacher.lastName}`;
 
   return (
-    <div className="min-h-screen bg-background">
-      <Navbar />
-      <main className="container mx-auto px-4 pb-20 pt-28">
-        <div className="mx-auto max-w-3xl space-y-6">
+    <div className={embedded ? "" : "min-h-screen bg-background"}>
+      {!embedded && <Navbar />}
+      <main className={embedded ? "" : "container mx-auto px-4 pb-20 pt-28"}>
+        <div className={embedded ? "space-y-6" : "mx-auto max-w-3xl space-y-6"}>
           {/* Header */}
           <section className="rounded-[2rem] border border-border/70 bg-card/85 p-6 shadow-elevated backdrop-blur-sm sm:p-8">
             <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
@@ -291,7 +293,7 @@ const TeacherProfile: React.FC<TeacherProfileProps> = ({ id: propId }) => {
           </section>
         </div>
       </main>
-      <Footer />
+      {!embedded && <Footer />}
 
       <Dialog open={!!detailPost} onOpenChange={(o) => !o && setDetailPost(null)}>
         <DialogContent className="max-h-[92vh] max-w-4xl gap-0 overflow-y-auto p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
