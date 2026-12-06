@@ -41,7 +41,7 @@ export async function GET(request: Request) {
                     select: { id: true, firstName: true, lastName: true, role: true },
                 },
                 timeSlots: slotsWithSeats,
-                _count: { select: { likes: true, comments: true } },
+                _count: { select: { likes: true } },
                 ...(viewerId ? { likes: { where: { userId: viewerId }, select: { id: true } } } : {}),
             },
             take: 50,
@@ -51,7 +51,6 @@ export async function GET(request: Request) {
             posts.map(({ likes, _count, ...post }: any) => ({
                 ...post,
                 likeCount: _count.likes,
-                commentCount: _count.comments,
                 likedByMe: Boolean(likes?.length),
             }))
         );

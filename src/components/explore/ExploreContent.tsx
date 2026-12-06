@@ -46,7 +46,6 @@ import {
 type PostItem = {
   id: string;
   likeCount?: number;
-  commentCount?: number;
   likedByMe?: boolean;
   type: string;
   title: string;
@@ -216,12 +215,12 @@ const ExploreContent: React.FC = () => {
         const hay = `${s.firstName} ${s.lastName} ${(s.interests || []).join(" ")}`.toLowerCase();
         if (!hay.includes(teacherSearchTerm(searchQuery))) return false;
       }
-      if (selectedSubject !== ALL_SUBJECTS && !(s.interests || []).some((i) => i.toLowerCase().includes(teacherSearchTerm(selectedSubject)))) return false;
       if (grade && !(s.grade || "").toLowerCase().includes(splitGrade(grade).level.toLowerCase())) return false;
       return true;
     });
     // /api/students already orders by how active each student is; filter keeps it.
-  }, [students, searchQuery, selectedSubject, grade]);
+    // Students aren't filtered by subject, so selectedSubject is deliberately ignored here.
+  }, [students, searchQuery, grade]);
 
   // A profile opened from a card or a post author stays in this content area.
   if (viewPerson) {
@@ -419,26 +418,9 @@ const ExploreContent: React.FC = () => {
               </div>
             )}
 
-            {/* Subject filter for the people lists. */}
-            {showPeople && (
-              <div className="mb-6 flex flex-wrap items-center gap-2">
-                <span className="text-sm text-muted-foreground">Filter by subject</span>
-                <Select value={selectedSubject} onValueChange={setSelectedSubject}>
-                  <SelectTrigger className="h-10 w-full rounded-full border-border/70 bg-card shadow-soft sm:w-60">
-                    <SelectValue placeholder="All subjects" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={ALL_SUBJECTS}>{ALL_SUBJECTS}</SelectItem>
-                    {levelSubjects.map((subject) => <SelectItem key={subject} value={subject}>{subject}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-                {selectedSubject !== ALL_SUBJECTS && (
-                  <Button variant="ghost" size="sm" className="h-9 rounded-full text-muted-foreground" onClick={() => setSelectedSubject(ALL_SUBJECTS)}>
-                    <X className="mr-1 h-3.5 w-3.5" /> Clear
-                  </Button>
-                )}
-              </div>
-            )}
+            {/* Teachers (and their posts) are filtered through the shared "Filters"
+                panel above — subject, level and price — the same as posts, so there
+                is no separate subject control here. */}
 
             {showPeople && postType === "teachers" ? (
               <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -678,7 +660,7 @@ const ExploreContent: React.FC = () => {
       <Dialog open={!!detailPost} onOpenChange={(o) => !o && setDetailPost(null)}>
         <DialogContent className="max-h-[92vh] max-w-4xl gap-0 overflow-y-auto p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <DialogTitle className="sr-only">{detailPost?.title || "Post details"}</DialogTitle>
-          <DialogDescription className="sr-only">Full details, times and comments for this post.</DialogDescription>
+          <DialogDescription className="sr-only">Full details and times for this post.</DialogDescription>
           {detailPost && (
             <PostDetail
               key={detailPost.id}

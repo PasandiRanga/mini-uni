@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatDistanceToNow } from "date-fns";
@@ -13,7 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useTeacherStatus } from "@/hooks/useTeacherStatus";
 import { formatMoney } from "@/lib/currency";
 import { CLASS_TYPE_LABELS } from "@/components/post/postCardBits";
-import PostActions, { CommentThread } from "@/components/post/PostActions";
+import PostActions from "@/components/post/PostActions";
 import BookClassModal, { type BookablePost } from "@/components/post/BookClassModal";
 import RespondDialog from "@/components/post/RespondDialog";
 import { useMyResponses } from "@/hooks/useMyResponses";
@@ -47,7 +47,6 @@ export interface DetailPost {
   createdAt?: string;
   timeSlots?: DetailSlot[];
   likeCount?: number;
-  commentCount?: number;
   likedByMe?: boolean;
   user?: { id: string; firstName: string; lastName: string; role?: string };
 }
@@ -83,8 +82,8 @@ interface PostDetailProps {
 
 /**
  * Everything about one post: full image and description, prices, every
- * upcoming time slot with its seats, likes, comments and the main action.
- * Rendered inside the Explore dialog and on the shareable /post/<id> page.
+ * upcoming time slot with its seats, share and the main action. Rendered
+ * inside the Explore dialog and on the shareable /post/<id> page.
  */
 const PostDetail = ({ postId, initialPost, onNavigate }: PostDetailProps) => {
   const { user } = useAuth();
@@ -99,8 +98,6 @@ const PostDetail = ({ postId, initialPost, onNavigate }: PostDetailProps) => {
   const [respondOpen, setRespondOpen] = useState(false);
   const { hasResponded, markResponded } = useMyResponses();
   const { bookingStatusFor, markBooked } = useMyBookedPosts();
-  const [commentCount, setCommentCount] = useState(initialPost?.commentCount ?? 0);
-  const commentsRef = useRef<HTMLElement>(null);
 
   const load = useCallback(async () => {
     try {
@@ -112,7 +109,6 @@ const PostDetail = ({ postId, initialPost, onNavigate }: PostDetailProps) => {
       if (!res.ok) throw new Error();
       const data: DetailPost = await res.json();
       setPost(data);
-      setCommentCount(data.commentCount ?? 0);
     } catch {
       toast({ title: "Couldn't load this post", description: "Please try again.", variant: "destructive" });
     } finally {
@@ -236,8 +232,8 @@ const PostDetail = ({ postId, initialPost, onNavigate }: PostDetailProps) => {
         </div>
       )}
 
-      {/* Phones: details, then price/times/action, then comments. Wide screens:
-          price/times/action stick in a right-hand column beside both. */}
+      {/* Phones: details, then price/times/action. Wide screens: price/times/
+          action stick in a right-hand column beside the content. */}
       <div className={`grid gap-8 px-5 py-7 sm:px-8 sm:py-8 ${isTeacherPost ? "lg:grid-cols-[minmax(0,1fr)_300px]" : ""}`}>
         <div className="min-w-0 space-y-6 lg:col-start-1">
           <div className="flex items-start justify-between gap-4">
@@ -279,11 +275,7 @@ const PostDetail = ({ postId, initialPost, onNavigate }: PostDetailProps) => {
           <p className="max-w-2xl whitespace-pre-wrap break-words text-[15px] leading-8 text-foreground/80">{post.description}</p>
 
           <div className="border-t border-border/60 pt-4">
-            <PostActions
-              post={post}
-              commentCountOverride={commentCount}
-              onCommentsClick={() => commentsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
-            />
+            <PostActions post={post} />
           </div>
 
         </div>
@@ -359,23 +351,6 @@ const PostDetail = ({ postId, initialPost, onNavigate }: PostDetailProps) => {
             </p>
           )}
         </aside>
-
-        <div className="min-w-0 lg:col-start-1">
-            <section ref={commentsRef} className="scroll-mt-4 space-y-4 rounded-2xl border border-border/60 bg-muted/[0.18] p-4 sm:p-5">
-              <div className="flex items-center justify-between">
-                <h2 className="text-base font-semibold">
-                Comments{commentCount > 0 && <span className="ml-1.5 font-normal text-muted-foreground">{commentCount}</span>}
-                </h2>
-                <span className="text-xs text-muted-foreground">Join the conversation</span>
-              </div>
-              <CommentThread
-                post={post}
-                onCountChange={setCommentCount}
-                onRequireSignIn={() => go("/auth")}
-                listClassName="max-h-none overflow-visible"
-              />
-            </section>
-        </div>
       </div>
 
       <RespondDialog post={post} open={respondOpen} onOpenChange={setRespondOpen} onSent={markResponded} />

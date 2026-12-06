@@ -8,8 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
-import { BadgeCheck, CalendarDays, Check, Clock, GraduationCap, Mail } from "lucide-react";
-import { InquiryDialog } from "@/components/teachers/InquiryDialog";
+import { BadgeCheck, CalendarDays, Check, Clock, GraduationCap } from "lucide-react";
 import { RatingBadge, Stars } from "@/components/reviews/StarRating";
 import BookClassModal, { type BookablePost } from "@/components/post/BookClassModal";
 import PostDetail, { type DetailPost } from "@/components/post/PostDetail";
@@ -46,7 +45,6 @@ const TeacherProfile: React.FC<TeacherProfileProps> = ({ id: propId, embedded = 
   const [notFound, setNotFound] = useState(false);
   const [posts, setPosts] = useState<DetailPost[]>([]);
   const [reviews, setReviews] = useState<PublicReview[]>([]);
-  const [isInquiryOpen, setIsInquiryOpen] = useState(false);
   const [detailPost, setDetailPost] = useState<DetailPost | null>(null);
   const [bookPost, setBookPost] = useState<BookablePost | null>(null);
   const { user, isAuthenticated } = useAuth();
@@ -193,16 +191,11 @@ const TeacherProfile: React.FC<TeacherProfileProps> = ({ id: propId, embedded = 
 
                 <div className="mt-5 flex flex-wrap gap-3">
                   {user?.role === 'TEACHER' || user?.role === 'ADMIN' ? (
-                    <p className="text-sm italic text-muted-foreground">Students can book and message teachers from here.</p>
+                    <p className="text-sm italic text-muted-foreground">Students can request classes from here.</p>
                   ) : (
-                    <>
-                      <Button variant="hero" onClick={handleBookClick} disabled={openClasses.length === 0} title={openClasses.length === 0 ? 'No classes open right now' : undefined}>
-                        <CalendarDays className="mr-2 h-4 w-4" /> Request class
-                      </Button>
-                      <Button variant="outline" onClick={() => (isGuest ? requireSignIn('message') : setIsInquiryOpen(true))} disabled={openClasses.length === 0}>
-                        <Mail className="mr-2 h-4 w-4" /> Message
-                      </Button>
-                    </>
+                    <Button variant="hero" onClick={handleBookClick} disabled={openClasses.length === 0} title={openClasses.length === 0 ? 'No classes open right now' : undefined}>
+                      <CalendarDays className="mr-2 h-4 w-4" /> Request class
+                    </Button>
                   )}
                 </div>
               </div>
@@ -314,13 +307,6 @@ const TeacherProfile: React.FC<TeacherProfileProps> = ({ id: propId, embedded = 
         open={!!bookPost}
         onOpenChange={(o) => !o && setBookPost(null)}
         onBooked={() => { if (bookPost) markBooked(bookPost.id); fetchPosts(); }}
-      />
-      <InquiryDialog
-        isOpen={isInquiryOpen}
-        onClose={() => setIsInquiryOpen(false)}
-        teacherId={teacher.id}
-        teacherName={fullName}
-        posts={openClasses}
       />
     </div>
   );
