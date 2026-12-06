@@ -520,7 +520,9 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
         {!preview && !b.dispute && !(!isStudent && b.teacherMarkedAbsent) && (canConfirm || canMarkAbsent || (iConfirmed && !otherConfirmed)) && (
           <p className="mt-2 text-xs text-muted-foreground">
             {iConfirmed && !otherConfirmed
-              ? `You confirmed this class. Waiting for the ${isStudent ? 'teacher' : 'student'} to confirm.`
+              ? isStudent
+                ? 'You confirmed this class went ahead — nothing more to do. The teacher is paid when the report window closes, unless a problem is reported.'
+                : 'You confirmed this class went ahead — nothing more to do. You’re paid when the report window closes, unless a problem is reported.'
               : isStudent
                 ? (b.teacherMarkedAbsent
                     ? 'Your teacher marked you as not attending. If that is wrong, confirm the class or report a problem to contest within 12 hours.'
