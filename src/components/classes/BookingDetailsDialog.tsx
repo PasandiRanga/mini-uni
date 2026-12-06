@@ -106,7 +106,7 @@ const BookingDetailsDialog: React.FC<{
               <span className="text-muted-foreground">/ class</span>
             </div>
           )}
-          {booking.googleMeetLink && (
+          {booking.googleMeetLink && !["COMPLETED", "CANCELLED", "DISPUTED"].includes(status) && (
             <a
               href={booking.googleMeetLink}
               target="_blank"
