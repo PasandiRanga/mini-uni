@@ -99,8 +99,11 @@ jobs:
         run: npm run test:integration
 
   # ── Code scan: known vulnerabilities in dependencies ───────────────────
-  # Report-only for now: the remaining advisories need major upgrades
-  # (Next 16, Zod 4, nodemailer). Remove continue-on-error once those are done.
+  # Report-only for now. The critical tar advisory was removed by swapping
+  # bcrypt -> bcryptjs. The four advisories left all need major upgrades and
+  # are tracked in their own PR: next (-> 16), @vercel/blob, nodemailer, zod.
+  # Remove continue-on-error once that upgrade lands, so the audit becomes a
+  # hard gate.
   dependency-audit:
     name: Dependency audit
     runs-on: ubuntu-latest
