@@ -48,21 +48,26 @@ export const StarInput: React.FC<{ value: number; onChange: (v: number) => void;
   );
 };
 
-/** "4.8 (12)" or "New" when nobody has reviewed yet. */
+/**
+ * Five stars with the score beside them — filled to the rating with "4.8 (12)",
+ * or empty stars and a "New" tag when nobody has reviewed yet.
+ */
 export const RatingBadge: React.FC<{ rating?: number | null; count?: number; className?: string }> = ({
   rating,
   count = 0,
   className = "",
-}) => (
-  <span className={`inline-flex items-center gap-1 font-bold text-yellow-500 ${className}`}>
-    <Star className="h-3.5 w-3.5 fill-current" />
-    {rating != null && count > 0 ? (
-      <>
-        {rating.toFixed(1)}
-        <span className="font-normal text-muted-foreground">({count})</span>
-      </>
-    ) : (
-      "New"
-    )}
-  </span>
-);
+}) => {
+  const rated = rating != null && count > 0;
+  return (
+    <span className={`inline-flex items-center gap-1.5 ${className}`}>
+      <Stars value={rated ? rating! : 0} className="h-3.5 w-3.5" />
+      {rated ? (
+        <span className="font-bold text-yellow-500">{rating!.toFixed(1)}</span>
+      ) : (
+        <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          New
+        </span>
+      )}
+    </span>
+  );
+};

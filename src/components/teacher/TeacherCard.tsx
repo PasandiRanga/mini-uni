@@ -27,9 +27,8 @@ export function TeacherCard({ teacher: t, onView }: { teacher: Teacher; onView: 
             <span className="truncate">{t.firstName} {t.lastName}</span>
             {t.verified && <BadgeCheck className="h-4 w-4 shrink-0 text-primary" />}
           </p>
-          <span className="mt-1 flex items-center gap-1.5">
+          <span className="mt-1.5 flex items-center">
             <RatingBadge rating={t.rating} count={t.reviewCount} />
-            <span className="text-xs text-muted-foreground">Rating</span>
           </span>
         </div>
       </div>
