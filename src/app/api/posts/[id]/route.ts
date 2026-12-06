@@ -17,7 +17,7 @@ export async function GET(
                 timeSlots: { ...slotsWithSeats, orderBy: { startTime: "asc" } },
                 // Public fields only: the full row carries the password and OTP hashes.
                 user: { select: { id: true, firstName: true, lastName: true, role: true } },
-                _count: { select: { likes: true, comments: true } },
+                _count: { select: { likes: true } },
                 ...(viewerId ? { likes: { where: { userId: viewerId }, select: { id: true } } } : {}),
             },
         });
@@ -30,7 +30,6 @@ export async function GET(
         return NextResponse.json({
             ...rest,
             likeCount: _count.likes,
-            commentCount: _count.comments,
             likedByMe: Boolean(likes?.length),
         });
     } catch (error) {

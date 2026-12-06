@@ -133,7 +133,6 @@ model User {
   wallet         Wallet?
   notifications  Notification[]
   postLikes      PostLike[]
-  comments       Comment[]
   reviewsGiven    Review[] @relation("ReviewAuthor")
   reviewsReceived Review[] @relation("ReviewTeacher")
   disputesOpened  Dispute[] @relation("DisputeReporter")
@@ -266,7 +265,6 @@ model Post {
   inquiries Inquiry[]
   timeSlots TimeSlot[]
   likes     PostLike[]
-  comments  Comment[]
 
   @@index([userId])
   @@index([type])
@@ -288,22 +286,6 @@ model PostLike {
   @@index([postId])
   @@index([userId])
   @@map("post_likes")
-}
-
-model Comment {
-  id        String   @id @default(cuid())
-  postId    String
-  userId    String
-  content   String   @db.Text
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([postId])
-  @@index([userId])
-  @@map("comments")
 }
 
 model Inquiry {
