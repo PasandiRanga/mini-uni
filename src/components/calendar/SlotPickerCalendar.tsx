@@ -235,7 +235,7 @@ const SlotPickerCalendar = ({
     const start = new Date(earliestStartMs());
     const end = new Date(start.getTime() + durationMin * 60000);
     onChange([{ start, end }]);
-    // eslint-disable-next-line react-hooks-exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [compact, single]);
 
   // Build a Date on the picked day from an "HH:mm" string.
