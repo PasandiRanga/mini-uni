@@ -66,9 +66,16 @@ export async function PATCH(request: Request, { params }: { params: { id: string
         return NextResponse.json({ error: "Write your response first" }, { status: 400 });
     }
 
+    // Optional evidence: URLs the browser already uploaded to Vercel Blob.
+    const evidenceUrls: string[] | undefined = Array.isArray(body?.evidenceUrls)
+        ? body.evidenceUrls
+            .filter((u: unknown): u is string => typeof u === "string" && /^https:\/\/[^/]+\.blob\.vercel-storage\.com\//.test(u))
+            .slice(0, 5)
+        : undefined;
+
     try {
-        const dispute = await respondToDispute(params.id, session.sub, response.slice(0, MAX_DISPUTE_TEXT));
-        return NextResponse.json({ teacherResponse: dispute.teacherResponse });
+        const dispute = await respondToDispute(params.id, session.sub, response.slice(0, MAX_DISPUTE_TEXT), evidenceUrls);
+        return NextResponse.json({ teacherResponse: dispute.teacherResponse, teacherResponseEvidence: dispute.teacherResponseEvidence });
     } catch (error: any) {
         if (error?.message === "NOT_FOUND") return NextResponse.json({ error: "Report not found" }, { status: 404 });
         if (error?.message === "ALREADY_RESOLVED") return NextResponse.json({ error: "This report has already been decided" }, { status: 400 });

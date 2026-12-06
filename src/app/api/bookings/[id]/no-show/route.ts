@@ -17,6 +17,15 @@ export async function POST(
     try {
         const bookingId = params.id;
 
+        // Optional note + evidence the teacher attached to the no-show report.
+        const body = await request.json().catch(() => ({}));
+        const note = typeof body?.note === "string" ? body.note.trim().slice(0, 2000) : "";
+        const evidenceUrls: string[] = Array.isArray(body?.evidenceUrls)
+            ? body.evidenceUrls
+                .filter((u: unknown): u is string => typeof u === "string" && /^https:\/\/[^/]+\.blob\.vercel-storage\.com\//.test(u))
+                .slice(0, 5)
+            : [];
+
         const booking = await prisma.booking.findUnique({
             where: { id: bookingId },
             include: {
@@ -45,7 +54,12 @@ export async function POST(
 
         const updated = await prisma.booking.update({
             where: { id: bookingId },
-            data: { teacherMarkedAbsent: true, teacherConfirmed: false },
+            data: {
+                teacherMarkedAbsent: true,
+                teacherConfirmed: false,
+                ...(note ? { teacherNoShowNote: note } : {}),
+                ...(evidenceUrls.length ? { teacherNoShowEvidence: evidenceUrls } : {}),
+            },
         });
 
         // Give the student a chance to contest: if they confirm or report, it

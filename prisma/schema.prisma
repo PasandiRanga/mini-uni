@@ -352,6 +352,8 @@ model Booking {
   studentConfirmed  Boolean       @default(false)
   teacherConfirmed  Boolean       @default(false)
   teacherMarkedAbsent Boolean     @default(false) // teacher reported the student didn't show
+  teacherNoShowNote     String?   @db.Text          // optional note the teacher added when reporting a no-show
+  teacherNoShowEvidence String[]  @default([])       // evidence (images, PDFs, recordings) the teacher uploaded for a no-show
   settlementOutcome String?       // once settled: COMPLETED | STUDENT_NO_SHOW | TEACHER_NO_SHOW | BOTH_NO_SHOW
   completedAt       DateTime?
   cancelledAt       DateTime?
@@ -523,6 +525,7 @@ model Dispute {
   details         String    @db.Text
   evidenceUrls    String[]  @default([]) // optional evidence the student uploaded (images, PDFs, recordings)
   teacherResponse String?   @db.Text // the teacher's side, added while OPEN
+  teacherResponseEvidence String[] @default([]) // optional evidence the teacher attached to their response
   status          String    @default("OPEN") // OPEN | REFUNDED | RELEASED
   resolutionNote  String?   @db.Text // admin's note, shown to both sides
   resolvedAt      DateTime?

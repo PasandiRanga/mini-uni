@@ -20,7 +20,8 @@ import { format } from 'date-fns';
 import { slotDurationLabel } from '@/components/post/postCardBits';
 import { Stars } from '@/components/reviews/StarRating';
 import RateClassDialog, { type Review } from '@/components/reviews/RateClassDialog';
-import { DisputeResponseDialog, DisputeSummary, ReportProblemDialog, type BookingDispute } from '@/components/disputes/DisputeDialogs';
+import { DisputeResponseDialog, DisputeSummary, ReportProblemDialog, ReportNoShowDialog, type BookingDispute } from '@/components/disputes/DisputeDialogs';
+import BookingDetailsDialog from '@/components/classes/BookingDetailsDialog';
 
 interface Booking {
   id: string;
@@ -39,6 +40,8 @@ interface Booking {
   studentConfirmed?: boolean;
   teacherConfirmed?: boolean;
   teacherMarkedAbsent?: boolean;
+  teacherNoShowNote?: string | null; // teacher's note when reporting a no-show
+  teacherNoShowEvidence?: string[]; // evidence the teacher uploaded for a no-show
   settlementOutcome?: string | null; // COMPLETED | STUDENT_NO_SHOW | TEACHER_NO_SHOW | BOTH_NO_SHOW
 }
 
@@ -117,6 +120,7 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
   const [toRate, setToRate] = useState<Booking | null>(null);
   const [toReport, setToReport] = useState<Booking | null>(null);
   const [toAnswer, setToAnswer] = useState<Booking | null>(null);
+  const [toView, setToView] = useState<Booking | null>(null);
   const { toast } = useToast();
   const isStudent = user?.role === 'STUDENT';
   const searchParams = useSearchParams();
@@ -247,28 +251,7 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
     }
   };
 
-  const [absentId, setAbsentId] = useState<string | null>(null);
   const [toMarkAbsent, setToMarkAbsent] = useState<Booking | null>(null);
-
-  const handleMarkAbsent = async (b: Booking) => {
-    setAbsentId(b.id);
-    try {
-      const res = await fetch(`/api/bookings/${b.id}/no-show`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({}),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || 'Could not report the no-show');
-      toast({ title: 'Marked as a no-show', description: 'The student has a short window to contest before the class is settled.' });
-      setToMarkAbsent(null);
-      fetchBookings();
-    } catch (err: any) {
-      toast({ title: "Couldn't report", description: err?.message || 'Try again', variant: 'destructive' });
-    } finally {
-      setAbsentId(null);
-    }
-  };
 
   const [payingId, setPayingId] = useState<string | null>(null);
 
@@ -387,7 +370,14 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
 
     return (
       <div key={b.id} className="rounded-2xl border border-border/70 bg-background/40 p-4 transition-colors hover:bg-muted/40">
-        <div className="flex items-start gap-3">
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => setToView(b)}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setToView(b); } }}
+          className="flex cursor-pointer items-start gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+          title="View class details"
+        >
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl gradient-hero text-sm font-semibold text-primary-foreground">
             {initials}
           </div>
@@ -490,10 +480,9 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
                 size="sm"
                 variant="ghost"
                 className="h-8 text-muted-foreground"
-                disabled={absentId === b.id}
                 onClick={() => setToMarkAbsent(b)}
               >
-                {absentId === b.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <UserX className="h-3.5 w-3.5" />}
+                <UserX className="h-3.5 w-3.5" />
                 Student didn&apos;t show
               </Button>
             )}
@@ -628,32 +617,24 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
         bookingId={toAnswer?.id ?? null}
         dispute={toAnswer?.dispute}
         onOpenChange={(o) => { if (!o) setToAnswer(null); }}
-        onSaved={(id, teacherResponse) =>
-          setBookings((prev) => prev.map((x) => (x.id === id && x.dispute ? { ...x, dispute: { ...x.dispute, teacherResponse } } : x)))
+        onSaved={(id, teacherResponse, teacherResponseEvidence) =>
+          setBookings((prev) => prev.map((x) => (x.id === id && x.dispute ? { ...x, dispute: { ...x.dispute, teacherResponse, teacherResponseEvidence } } : x)))
         }
       />
 
-      <AlertDialog open={!!toMarkAbsent} onOpenChange={(o) => { if (!o && !absentId) setToMarkAbsent(null); }}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Report the student didn&apos;t show?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Only do this if the student didn&apos;t join the class. They&apos;ll be told and have a short window to contest.
-              If they don&apos;t, a 10% absence fee is kept and the rest refunded to them, and this class won&apos;t be paid.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={!!absentId}>Back</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={(e) => { e.preventDefault(); if (toMarkAbsent) handleMarkAbsent(toMarkAbsent); }}
-              disabled={!!absentId}
-            >
-              {absentId && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Report no-show
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ReportNoShowDialog
+        bookingId={toMarkAbsent?.id ?? null}
+        classTitle={toMarkAbsent?.inquiry?.post?.title || toMarkAbsent?.inquiry?.post?.subject || 'Class'}
+        studentName={`${toMarkAbsent?.student?.firstName || ''} ${toMarkAbsent?.student?.lastName || ''}`.trim()}
+        onOpenChange={(o) => { if (!o) setToMarkAbsent(null); }}
+        onReported={() => fetchBookings()}
+      />
+
+      <BookingDetailsDialog
+        booking={toView}
+        viewer={isStudent ? 'student' : 'teacher'}
+        onOpenChange={(o) => { if (!o) setToView(null); }}
+      />
 
       <AlertDialog open={!!toDecline} onOpenChange={(o) => { if (!o && decidingId !== toDecline?.id) { setToDecline(null); setDeclineReason(''); } }}>
         <AlertDialogContent>

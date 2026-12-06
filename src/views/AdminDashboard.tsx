@@ -1290,6 +1290,15 @@ const DisputeReview = ({ toast, onChanged }: { toast: any; onChanged: () => void
                   <p className={`mt-2 whitespace-pre-line ${d.teacherResponse ? "" : "italic text-muted-foreground"}`}>
                     {d.teacherResponse || "No response yet."}
                   </p>
+                  {Array.isArray(d.teacherResponseEvidence) && d.teacherResponseEvidence.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {d.teacherResponseEvidence.map((url: string, i: number) => (
+                        <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-md border border-border/70 bg-card px-2 py-1 text-[11px] text-foreground hover:bg-muted">
+                          <Paperclip className="h-3 w-3" /> Evidence {i + 1}
+                        </a>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
 
