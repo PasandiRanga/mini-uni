@@ -449,7 +449,7 @@ const ExploreContent: React.FC = () => {
             ) : (
             <div className={
               viewType === 'grid'
-                ? "grid grid-cols-1 gap-6"
+                ? "grid grid-cols-1 gap-6 lg:grid-cols-2"
                 : "space-y-4"
             }>
               {filteredPosts.map((post) => {
@@ -554,7 +554,7 @@ const ExploreContent: React.FC = () => {
                 }
 
                 return (
-                  <article id={`post-${post.id}`} key={post.id} onClick={openDetails(post)} className="flex cursor-pointer flex-col overflow-hidden rounded-2xl bg-card shadow-card transition-all duration-300 hover:shadow-elevated">
+                  <article id={`post-${post.id}`} key={post.id} onClick={openDetails(post)} className="flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl bg-card shadow-card transition-all duration-300 hover:shadow-elevated">
                     {/* Banner */}
                     {post.thumbnailUrl && (
                       // eslint-disable-next-line @next/next/no-img-element

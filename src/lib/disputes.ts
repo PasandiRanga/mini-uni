@@ -120,14 +120,17 @@ export async function openDispute(opts: { bookingId: string; studentId: string; 
 }
 
 /** The teacher adds (or edits) their side while the dispute is open. */
-export async function respondToDispute(bookingId: string, teacherId: string, response: string) {
+export async function respondToDispute(bookingId: string, teacherId: string, response: string, evidenceUrls?: string[]) {
   const dispute = await prisma.dispute.findUnique({
     where: { bookingId },
     select: { id: true, status: true, booking: { select: { teacherId: true } } },
   });
   if (!dispute || dispute.booking.teacherId !== teacherId) throw new Error("NOT_FOUND");
   if (dispute.status !== "OPEN") throw new Error("ALREADY_RESOLVED");
-  return prisma.dispute.update({ where: { id: dispute.id }, data: { teacherResponse: response } });
+  return prisma.dispute.update({
+    where: { id: dispute.id },
+    data: { teacherResponse: response, ...(evidenceUrls ? { teacherResponseEvidence: evidenceUrls } : {}) },
+  });
 }
 
 /**
@@ -235,6 +238,7 @@ export async function getDisputesForAdmin(scope: "open" | "resolved") {
       details: true,
       evidenceUrls: true,
       teacherResponse: true,
+      teacherResponseEvidence: true,
       status: true,
       resolutionNote: true,
       resolvedAt: true,
