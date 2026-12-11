@@ -68,7 +68,7 @@ const StudentDetailPanel: React.FC<{
 
   return (
     <Sheet open={!!studentId} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-y-auto sm:max-w-md">
+      <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-y-auto sm:max-w-xl">
         <SheetHeader className="space-y-1 text-left">
           <SheetTitle className="pr-8">{name}</SheetTitle>
           <SheetDescription>
