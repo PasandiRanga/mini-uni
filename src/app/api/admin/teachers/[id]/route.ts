@@ -10,7 +10,8 @@ import { OPEN_BOOKING_STATUSES } from "@/lib/bookings";
  * a decision: personal details, identity, academic background, and the
  * uploaded verification documents (with their URLs). Keyed by user id.
  */
-export async function GET(request: Request, { params }: { params: { id: string } }) {
+export async function GET(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const session = await getAdminSession(request);
   if (!session) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });

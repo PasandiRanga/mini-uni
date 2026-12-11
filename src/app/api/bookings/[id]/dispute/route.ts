@@ -13,7 +13,8 @@ const OPEN_ERRORS: Record<string, [string, number]> = {
 };
 
 /** The student reports a problem with a class. Body: { reason, details }. */
-export async function POST(request: Request, { params }: { params: { id: string } }) {
+export async function POST(request: Request, props: { params: Promise<{ id: string }> }) {
+    const params = await props.params;
     const session = await getSessionFromRequest(request);
     if (!session || !session.sub) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -54,7 +55,8 @@ export async function POST(request: Request, { params }: { params: { id: string 
 }
 
 /** The teacher gives their side while the report is open. Body: { response }. */
-export async function PATCH(request: Request, { params }: { params: { id: string } }) {
+export async function PATCH(request: Request, props: { params: Promise<{ id: string }> }) {
+    const params = await props.params;
     const session = await getSessionFromRequest(request);
     if (!session || !session.sub) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

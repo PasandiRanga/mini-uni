@@ -7,10 +7,8 @@ import { withinDisputeWindow } from "@/lib/disputeReasons";
 
 const REPORTABLE = ["PAYMENT_COMPLETED", "CONFIRMED", "IN_PROGRESS", "COMPLETED"];
 
-export async function GET(
-    request: Request,
-    { params }: { params: { studentId: string } }
-) {
+export async function GET(request: Request, props: { params: Promise<{ studentId: string }> }) {
+    const params = await props.params;
     const auth = await requireSelfOrAdmin(request, params.studentId);
     if (auth.error) return auth.error;
 

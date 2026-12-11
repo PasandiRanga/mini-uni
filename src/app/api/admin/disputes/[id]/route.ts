@@ -13,7 +13,8 @@ import { resolveDispute } from "@/lib/disputes";
  */
 const ACTIONS = ["refund", "release", "student_no_show", "teacher_no_show"] as const;
 type Action = (typeof ACTIONS)[number];
-export async function POST(request: Request, { params }: { params: { id: string } }) {
+export async function POST(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const session = await getAdminSession(request);
   if (!session) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });

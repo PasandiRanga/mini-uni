@@ -2,10 +2,8 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireSelfOrAdmin } from "@/lib/adminAuth";
 
-export async function GET(
-    request: Request,
-    { params }: { params: { teacherId: string } }
-) {
+export async function GET(request: Request, props: { params: Promise<{ teacherId: string }> }) {
+    const params = await props.params;
     const auth = await requireSelfOrAdmin(request, params.teacherId);
     if (auth.error) return auth.error;
 

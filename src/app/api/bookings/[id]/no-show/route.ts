@@ -5,10 +5,8 @@ import { createNotification } from "@/lib/notifications";
 import { DISPUTE_WINDOW_HOURS, DISPUTE_WINDOW_MS } from "@/lib/disputeReasons";
 
 /** The teacher reports that the student didn't join the class. */
-export async function POST(
-    request: Request,
-    { params }: { params: { id: string } }
-) {
+export async function POST(request: Request, props: { params: Promise<{ id: string }> }) {
+    const params = await props.params;
     const session = await getSessionFromRequest(request);
     if (!session?.sub) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

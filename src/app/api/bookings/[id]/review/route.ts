@@ -10,10 +10,8 @@ const MAX_COMMENT = 1000;
  * The student rates a completed class, 1–5 stars with an optional comment.
  * Posting again edits the existing review.
  */
-export async function POST(
-    request: Request,
-    { params }: { params: { id: string } }
-) {
+export async function POST(request: Request, props: { params: Promise<{ id: string }> }) {
+    const params = await props.params;
     const session = await getSessionFromRequest(request);
     if (!session || !session.sub) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

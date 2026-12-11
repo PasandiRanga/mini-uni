@@ -13,7 +13,8 @@ import { sendEmail, buildNoticeEmail } from "@/lib/email";
  *   - approve → credits the student's wallet (the money was received at the bank)
  *   - reject  → leaves the balance untouched and records the reason (required)
  */
-export async function POST(request: Request, { params }: { params: { id: string } }) {
+export async function POST(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const session = await getAdminSession(request);
   if (!session) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });

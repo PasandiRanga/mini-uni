@@ -1,6 +1,6 @@
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
-import bcrypt from "bcrypt";
+import bcrypt from "bcryptjs";
 import prisma from "@/lib/prisma";
 import { encrypt, forgetPasswordChange, getSessionFromRequest, SESSION_COOKIE_OPTIONS } from "@/lib/auth";
 

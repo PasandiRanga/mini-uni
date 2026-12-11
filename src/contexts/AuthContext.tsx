@@ -33,7 +33,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   useEffect(() => {
     const initializeAuth = async () => {
       try {
-        const response = await fetch('/api/auth/me');
+        // no-store: never replay a cached 401 from before the user signed in,
+        // otherwise the session is missed on later loads until an explicit login.
+        const response = await fetch('/api/auth/me', { cache: 'no-store' });
         if (response.ok) {
           const userData = await response.json();
           setUser(userData);
@@ -134,7 +136,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const refreshUser = async () => {
     try {
-      const response = await fetch('/api/auth/me');
+      const response = await fetch('/api/auth/me', { cache: 'no-store' });
       if (response.ok) {
         const userData = await response.json();
         setUser(userData && typeof userData.role === 'string'

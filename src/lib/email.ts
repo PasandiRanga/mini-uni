@@ -14,7 +14,7 @@ import nodemailer from "nodemailer";
 const isSmtpConfigured = () =>
   Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
 
-let transporter: nodemailer.Transporter | null = null;
+let transporter: ReturnType<typeof nodemailer.createTransport> | null = null;
 
 const getTransporter = () => {
   if (transporter) return transporter;

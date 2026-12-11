@@ -12,7 +12,8 @@ import { getSessionFromRequest } from "@/lib/auth";
  *   ?box=sent      → sent inquiries (array)
  *   ?box=received  → received inquiries (array)
  */
-export async function GET(request: Request, { params }: { params: { studentId: string } }) {
+export async function GET(request: Request, props: { params: Promise<{ studentId: string }> }) {
+  const params = await props.params;
   const session = await getSessionFromRequest(request);
   if (!session || !session.sub) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

@@ -4,7 +4,8 @@ import { getSessionFromRequest } from "@/lib/auth";
 import { acceptPendingBooking } from "@/lib/bookings";
 
 /** The teacher accepts a requested booking, moving it to await the student's payment. */
-export async function POST(request: Request, { params }: { params: { id: string } }) {
+export async function POST(request: Request, props: { params: Promise<{ id: string }> }) {
+    const params = await props.params;
     const session = await getSessionFromRequest(request);
     if (!session?.sub) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

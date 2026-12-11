@@ -11,7 +11,8 @@ import { sendEmail, buildVerificationStatusEmail } from "@/lib/email";
  * documents carry it) so the teacher can be told what to fix and re-submit.
  * Keyed by user id.
  */
-export async function POST(request: Request, { params }: { params: { id: string } }) {
+export async function POST(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const session = await getAdminSession(request);
   if (!session) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });

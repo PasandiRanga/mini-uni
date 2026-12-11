@@ -7,10 +7,8 @@ import prisma from "@/lib/prisma";
  * how many classes they've completed. No rating or approval — students aren't
  * rated. Their request posts are fetched separately via /api/posts?userId=.
  */
-export async function GET(
-    request: Request,
-    { params }: { params: { id: string } }
-) {
+export async function GET(request: Request, props: { params: Promise<{ id: string }> }) {
+    const params = await props.params;
     try {
         const { id } = params;
 

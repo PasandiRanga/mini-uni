@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { format } from "date-fns";
 import { Users, RefreshCw, GraduationCap } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import StudentDetailDialog from "@/components/teacher/StudentDetailDialog";
 
 interface StudentSummary {
   id: string;
@@ -17,11 +18,17 @@ interface StudentSummary {
   lastClass: string | null;
 }
 
-const StudentRow = ({ s }: { s: StudentSummary }) => {
+const StudentRow = ({ s, onOpen }: { s: StudentSummary; onOpen: (s: StudentSummary) => void }) => {
   const name = `${s.firstName} ${s.lastName}`.trim();
   const initials = `${s.firstName?.[0] || ""}${s.lastName?.[0] || ""}`.toUpperCase();
   return (
-    <div className="flex items-center gap-4 rounded-2xl border border-border/70 bg-background/40 p-4 transition-colors hover:bg-muted/40">
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={() => onOpen(s)}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(s); } }}
+      className="flex cursor-pointer items-center gap-4 rounded-2xl border border-border/70 bg-background/40 p-4 transition-colors hover:bg-muted/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+    >
       <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full gradient-hero text-sm font-semibold text-primary-foreground">
         {initials || "S"}
       </div>
@@ -48,6 +55,7 @@ const StudentRow = ({ s }: { s: StudentSummary }) => {
 const TeacherStudents = () => {
   const [students, setStudents] = useState<StudentSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selected, setSelected] = useState<StudentSummary | null>(null);
 
   const fetchStudents = async () => {
     setLoading(true);
@@ -99,15 +107,21 @@ const TeacherStudents = () => {
                   <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
                     {label} <span className="text-muted-foreground/70">({group.length})</span>
                   </p>
-                  {group.map((s) => <StudentRow key={s.id} s={s} />)}
+                  {group.map((s) => <StudentRow key={s.id} s={s} onOpen={setSelected} />)}
                 </div>
               );
             })}
             {/* Fallback for any student whose class type we couldn't read. */}
-            {students.every((s) => !s.types?.length) && students.map((s) => <StudentRow key={s.id} s={s} />)}
+            {students.every((s) => !s.types?.length) && students.map((s) => <StudentRow key={s.id} s={s} onOpen={setSelected} />)}
           </div>
         )}
       </div>
+
+      <StudentDetailDialog
+        studentId={selected?.id ?? null}
+        studentName={selected ? `${selected.firstName} ${selected.lastName}`.trim() : undefined}
+        onOpenChange={(o) => { if (!o) setSelected(null); }}
+      />
     </section>
   );
 };

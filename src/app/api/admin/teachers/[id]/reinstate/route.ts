@@ -6,7 +6,8 @@ import { createNotification } from "@/lib/notifications";
 import { sendEmail, buildSuspensionEmail } from "@/lib/email";
 
 /** Lifts a suspension: the teacher is APPROVED again and their classes reappear. Keyed by user id. */
-export async function POST(request: Request, { params }: { params: { id: string } }) {
+export async function POST(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const session = await getAdminSession(request);
   if (!session) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
