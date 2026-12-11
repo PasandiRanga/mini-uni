@@ -4,10 +4,8 @@ import prisma from "@/lib/prisma";
 import { reviewerName } from "@/lib/reviews";
 
 /** A teacher's most recent reviews, for their public profile. */
-export async function GET(
-    request: Request,
-    { params }: { params: { id: string } }
-) {
+export async function GET(request: Request, props: { params: Promise<{ id: string }> }) {
+    const params = await props.params;
     try {
         const reviews = await prisma.review.findMany({
             where: { teacherId: params.id, teacher: { teacherProfile: { verificationStatus: "APPROVED" } } },

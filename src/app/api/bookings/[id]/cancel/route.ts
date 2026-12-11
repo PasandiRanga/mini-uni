@@ -10,10 +10,8 @@ import { cancelBooking } from "@/lib/bookings";
  * anything already paid goes back to the student's wallet and comes off the
  * teacher's held balance.
  */
-export async function POST(
-    request: Request,
-    { params }: { params: { id: string } }
-) {
+export async function POST(request: Request, props: { params: Promise<{ id: string }> }) {
+    const params = await props.params;
     const session = await getSessionFromRequest(request);
     if (!session || !session.sub) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

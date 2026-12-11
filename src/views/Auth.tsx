@@ -31,10 +31,7 @@ const Auth = () => {
     password: "",
   });
 
-  const { login, register, user, logout } = useAuth();
-
-  const dashFor = (r?: string) =>
-    r === "TEACHER" ? "/teacher/dashboard" : r === "ADMIN" ? "/admin" : "/student/dashboard";
+  const { login, register } = useAuth();
 
   // Surface a friendly message when Google sign-in bounces back with an error.
   useEffect(() => {
@@ -112,23 +109,6 @@ const Auth = () => {
                 : "Start your journey with MiniUni today"}
             </p>
           </div>
-
-          {/* Already signed in: offer a one-tap continue. */}
-          {user && (
-            <div className="mb-6 rounded-[1.5rem] border border-border/70 bg-card/80 p-5 shadow-card backdrop-blur-xl">
-              <p className="text-sm text-muted-foreground">You're already signed in as</p>
-              <p className="mt-0.5 font-medium">{`${user.firstName || ""} ${user.lastName || ""}`.trim() || user.email}</p>
-              <div className="mt-4 flex flex-col gap-2">
-                <Button variant="hero" size="lg" className="w-full" onClick={() => router.replace(dashFor(user.role))}>
-                  Continue as {user.firstName || "me"}
-                  <ArrowRight className="ml-1 h-5 w-5" />
-                </Button>
-                <Button variant="ghost" size="sm" className="w-full text-muted-foreground" onClick={() => logout()}>
-                  Use another account
-                </Button>
-              </div>
-            </div>
-          )}
 
           {/* Form */}
           {notRegistered && (

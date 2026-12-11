@@ -11,7 +11,8 @@ import { computeProfileCompletion } from "@/lib/teacherVerification";
  * document as reviewed/approved. Approval is what lets a teacher go live :
  * post classes, get booked, and earn. Keyed by user id.
  */
-export async function POST(request: Request, { params }: { params: { id: string } }) {
+export async function POST(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const session = await getAdminSession(request);
   if (!session) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });

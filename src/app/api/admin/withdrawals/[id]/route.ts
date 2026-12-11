@@ -10,7 +10,8 @@ import { markWithdrawalProcessing, markWithdrawalPaid, rejectWithdrawal } from "
  *   - paid    → PAID (money sent; optional bank reference)
  *   - reject  → REJECTED and money returned to the teacher's balance (reason required)
  */
-export async function POST(request: Request, { params }: { params: { id: string } }) {
+export async function POST(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const session = await getAdminSession(request);
   if (!session) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });

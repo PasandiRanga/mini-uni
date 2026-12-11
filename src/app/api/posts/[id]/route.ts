@@ -4,10 +4,8 @@ import { slotsWithSeats } from "@/lib/seats";
 import { deleteImage, storeImage } from "@/lib/blob";
 import { getSessionFromRequest } from "@/lib/auth";
 
-export async function GET(
-    request: Request,
-    { params }: { params: { id: string } }
-) {
+export async function GET(request: Request, props: { params: Promise<{ id: string }> }) {
+    const params = await props.params;
     try {
         const session = await getSessionFromRequest(request);
         const viewerId: string | undefined = session?.sub;
@@ -38,10 +36,8 @@ export async function GET(
     }
 }
 
-export async function PUT(
-    request: Request,
-    { params }: { params: { id: string } }
-) {
+export async function PUT(request: Request, props: { params: Promise<{ id: string }> }) {
+    const params = await props.params;
     const session = await getSessionFromRequest(request);
     if (!session || !session.sub) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -149,10 +145,8 @@ export async function PUT(
     }
 }
 
-export async function DELETE(
-    request: Request,
-    { params }: { params: { id: string } }
-) {
+export async function DELETE(request: Request, props: { params: Promise<{ id: string }> }) {
+    const params = await props.params;
     const session = await getSessionFromRequest(request);
     if (!session || !session.sub) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

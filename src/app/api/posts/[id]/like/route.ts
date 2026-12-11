@@ -8,7 +8,8 @@ import { getSessionFromRequest } from "@/lib/auth";
  * Toggles the signed-in user's like on a post and returns the new state.
  * The (postId, userId) unique key makes a double-tap harmless.
  */
-export async function POST(request: Request, { params }: { params: { id: string } }) {
+export async function POST(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const session = await getSessionFromRequest(request);
   if (!session || !session.sub) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

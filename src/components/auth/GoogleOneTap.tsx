@@ -28,6 +28,11 @@ const GoogleOneTap = () => {
 
   useEffect(() => {
     if (isLoading || user || started.current) return; // only for logged-out visitors, once
+    // One Tap / FedCM can't retrieve a token on localhost (the client's authorized
+    // origins don't include it), so Google logs a NetworkError. Skip it in local
+    // dev — the explicit "Continue with Google" button still works. Real domains keep it.
+    const host = window.location.hostname;
+    if (host === "localhost" || host === "127.0.0.1" || host === "[::1]") return;
     started.current = true;
     let cancelled = false;
 

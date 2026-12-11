@@ -66,7 +66,7 @@ async function isRevoked(payload: any): Promise<boolean> {
 }
 
 export async function getSession() {
-    const token = cookies().get("token")?.value;
+    const token = (await cookies()).get("token")?.value;
     if (!token) return null;
     try {
         return await decrypt(token);

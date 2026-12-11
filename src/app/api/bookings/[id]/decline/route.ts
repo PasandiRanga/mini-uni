@@ -4,7 +4,8 @@ import { getSessionFromRequest } from "@/lib/auth";
 import { declinePendingBooking } from "@/lib/bookings";
 
 /** The teacher declines a paid, pending booking; the student is refunded in full. */
-export async function POST(request: Request, { params }: { params: { id: string } }) {
+export async function POST(request: Request, props: { params: Promise<{ id: string }> }) {
+    const params = await props.params;
     const session = await getSessionFromRequest(request);
     if (!session?.sub) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

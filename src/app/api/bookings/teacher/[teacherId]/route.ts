@@ -4,10 +4,8 @@ import { requireSelfOrAdmin } from "@/lib/adminAuth";
 import { settleFinishedBookings } from "@/lib/bookings";
 import { backfillMeetLinks } from "@/lib/wallet";
 
-export async function GET(
-    request: Request,
-    { params }: { params: { teacherId: string } }
-) {
+export async function GET(request: Request, props: { params: Promise<{ teacherId: string }> }) {
+    const params = await props.params;
     const auth = await requireSelfOrAdmin(request, params.teacherId);
     if (auth.error) return auth.error;
 

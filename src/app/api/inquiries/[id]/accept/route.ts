@@ -12,7 +12,8 @@ import { createNotification } from "@/lib/notifications";
  * like booking a teacher's own class. For a student request the inquiry's
  * receiver is the student (post owner) and the sender is the teacher.
  */
-export async function POST(request: Request, { params }: { params: { id: string } }) {
+export async function POST(request: Request, props: { params: Promise<{ id: string }> }) {
+    const params = await props.params;
     const session = await getSessionFromRequest(request);
     if (!session?.sub) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
