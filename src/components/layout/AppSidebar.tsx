@@ -85,7 +85,7 @@ const AppSidebar = ({ sections, activeId, onSelect, user, roleLabel, onLogout }:
           </button>
         </div>
 
-        <nav className="flex-1 space-y-5 overflow-y-auto px-3 pb-2">
+        <nav className="flex-1 space-y-5 overflow-y-auto px-3 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {sections.map((section, i) => (
             <div key={section.label ?? i} className="space-y-1">
               {section.label &&
@@ -140,32 +140,43 @@ const AppSidebar = ({ sections, activeId, onSelect, user, roleLabel, onLogout }:
         </nav>
 
         <div className="p-4">
-          <div
-            className={`flex items-center rounded-2xl border border-border/60 bg-background/60 ${
-              collapsed ? "flex-col gap-2 p-2" : "gap-3 p-3"
-            }`}
-          >
-            <div
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full gradient-hero text-sm font-semibold text-primary-foreground"
-              title={collapsed ? name : undefined}
-            >
-              {initials}
+          {collapsed ? (
+            // Collapsed: no card — just the avatar and a clean logout button, centered.
+            <div className="flex flex-col items-center gap-1.5">
+              <div
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full gradient-hero text-sm font-semibold text-primary-foreground shadow-soft"
+                title={name}
+              >
+                {initials}
+              </div>
+              <button
+                onClick={onLogout}
+                className="rounded-xl p-2 text-muted-foreground transition-colors hover:bg-muted/70 hover:text-destructive"
+                title="Log out"
+                aria-label="Log out"
+              >
+                <LogOut className="h-[18px] w-[18px]" />
+              </button>
             </div>
-            {!collapsed && (
+          ) : (
+            <div className="flex items-center gap-3 rounded-2xl border border-border/60 bg-background/60 p-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full gradient-hero text-sm font-semibold text-primary-foreground">
+                {initials}
+              </div>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{name}</p>
                 <p className="text-xs text-muted-foreground">{roleLabel}</p>
               </div>
-            )}
-            <button
-              onClick={onLogout}
-              className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:text-destructive"
-              title="Log out"
-              aria-label="Log out"
-            >
-              <LogOut className="h-[18px] w-[18px]" />
-            </button>
-          </div>
+              <button
+                onClick={onLogout}
+                className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:text-destructive"
+                title="Log out"
+                aria-label="Log out"
+              >
+                <LogOut className="h-[18px] w-[18px]" />
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </aside>
