@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { format } from "date-fns";
 import { Users, RefreshCw, GraduationCap } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import StudentDetailDialog from "@/components/teacher/StudentDetailDialog";
+import StudentDetailPanel from "@/components/teacher/StudentDetailPanel";
 
 interface StudentSummary {
   id: string;
@@ -117,7 +117,7 @@ const TeacherStudents = () => {
         )}
       </div>
 
-      <StudentDetailDialog
+      <StudentDetailPanel
         studentId={selected?.id ?? null}
         studentName={selected ? `${selected.firstName} ${selected.lastName}`.trim() : undefined}
         onOpenChange={(o) => { if (!o) setSelected(null); }}

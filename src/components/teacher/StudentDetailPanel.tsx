@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from "react";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { GraduationCap, CheckCircle2, XCircle, CalendarClock, Wallet, Calendar } from "lucide-react";
 import { format } from "date-fns";
 import { formatMoney } from "@/lib/currency";
@@ -30,7 +30,7 @@ const StatTile = ({ icon: Icon, label, value, accent }: { icon: React.ElementTyp
   </div>
 );
 
-const StudentDetailDialog: React.FC<{
+const StudentDetailPanel: React.FC<{
   studentId: string | null;
   studentName?: string;
   onOpenChange: (open: boolean) => void;
@@ -67,21 +67,21 @@ const StudentDetailDialog: React.FC<{
   const name = data ? `${data.student.firstName} ${data.student.lastName}`.trim() : studentName || "Student";
 
   return (
-    <Dialog open={!!studentId} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="pr-6">{name}</DialogTitle>
-          <DialogDescription>
+    <Sheet open={!!studentId} onOpenChange={onOpenChange}>
+      <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-y-auto sm:max-w-md">
+        <SheetHeader className="space-y-1 text-left">
+          <SheetTitle className="pr-8">{name}</SheetTitle>
+          <SheetDescription>
             {data?.student.grade || "Your history with this student"}
-          </DialogDescription>
-        </DialogHeader>
+          </SheetDescription>
+        </SheetHeader>
 
         {loading && <p className="py-6 text-sm text-muted-foreground">Loading…</p>}
         {error && !loading && <p className="py-6 text-sm text-muted-foreground">{error}</p>}
 
         {data && !loading && (
-          <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          <div className="mt-6 space-y-5">
+            <div className="grid grid-cols-2 gap-2.5">
               <StatTile icon={CheckCircle2} label="Completed" value={data.stats.completedCount} accent="text-green-600" />
               <StatTile icon={CalendarClock} label="Upcoming" value={data.stats.upcomingCount} accent="text-primary" />
               <StatTile icon={XCircle} label="Cancelled" value={data.stats.cancelledCount} accent="text-destructive" />
@@ -129,9 +129,9 @@ const StudentDetailDialog: React.FC<{
             </div>
           </div>
         )}
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   );
 };
 
-export default StudentDetailDialog;
+export default StudentDetailPanel;
