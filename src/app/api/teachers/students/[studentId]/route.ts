@@ -100,19 +100,39 @@ export async function GET(request: Request, props: { params: Promise<{ studentId
 
     // Net earnings from this student: what cleared to the teacher (RELEASE),
     // less any no-show penalties (PENALTY). Only completed transactions count.
+    // Grouped per booking so each class can show what it earned.
     const bookingIds = bookings.map((b) => b.id);
     const txns = bookingIds.length
       ? await prisma.walletTransaction.groupBy({
-          by: ["type"],
+          by: ["bookingId", "type"],
           where: { bookingId: { in: bookingIds }, status: "COMPLETED", type: { in: ["RELEASE", "PENALTY"] } },
           _sum: { amount: true },
         })
       : [];
-    let earnings = new Prisma.Decimal(0);
+    const netByBooking = new Map<string, number>();
     for (const t of txns) {
-      const sum = t._sum.amount ?? new Prisma.Decimal(0);
-      earnings = t.type === "PENALTY" ? earnings.sub(sum) : earnings.add(sum);
+      if (!t.bookingId) continue;
+      const sum = Number(t._sum.amount ?? 0);
+      const cur = netByBooking.get(t.bookingId) ?? 0;
+      netByBooking.set(t.bookingId, t.type === "PENALTY" ? cur - sum : cur + sum);
     }
+    let earnings = new Prisma.Decimal(0);
+    for (const v of netByBooking.values()) earnings = earnings.add(v);
+
+    // Full class history with this student — most recent first — so the profile
+    // can show completed, cancelled and upcoming classes, not just upcoming.
+    const history = bookings
+      .map((b) => ({
+        id: b.id,
+        title: b.inquiry?.post?.title || b.inquiry?.post?.subject || "Class",
+        subject: b.inquiry?.post?.subject ?? null,
+        classType: b.classType ?? null,
+        status: b.status,
+        startTime: b.timeSlot?.startTime ? new Date(b.timeSlot.startTime).toISOString() : null,
+        fee: b.fee != null ? Number(b.fee) : null,
+        earned: netByBooking.get(b.id) ?? null,
+      }))
+      .sort((a, z) => (z.startTime || "").localeCompare(a.startTime || ""));
 
     return NextResponse.json({
       student: {
@@ -133,6 +153,7 @@ export async function GET(request: Request, props: { params: Promise<{ studentId
         lastClass,
       },
       upcoming,
+      history,
     });
   } catch (error) {
     console.error("Error fetching teacher-student detail:", error);
