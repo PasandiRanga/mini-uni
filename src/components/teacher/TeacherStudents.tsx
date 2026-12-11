@@ -27,9 +27,9 @@ const StudentRow = ({ s, onOpen }: { s: StudentSummary; onOpen: (s: StudentSumma
       tabIndex={0}
       onClick={() => onOpen(s)}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(s); } }}
-      className="flex cursor-pointer items-center gap-4 rounded-2xl border border-border/70 bg-background/40 p-4 transition-colors hover:bg-muted/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className="flex cursor-pointer items-center gap-3 rounded-2xl border border-border/70 bg-background/40 p-3 transition-colors hover:bg-muted/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:gap-4 sm:p-4"
     >
-      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full gradient-hero text-sm font-semibold text-primary-foreground">
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full gradient-hero text-sm font-semibold text-primary-foreground sm:h-11 sm:w-11">
         {initials || "S"}
       </div>
       <div className="min-w-0 flex-1">
@@ -38,12 +38,13 @@ const StudentRow = ({ s, onOpen }: { s: StudentSummary; onOpen: (s: StudentSumma
           {s.subjects.length ? s.subjects.join(", ") : "-"}
         </p>
       </div>
-      <div className="shrink-0 text-right">
-        <p className="flex items-center justify-end gap-1 text-sm font-medium">
+      <div className="shrink-0 pl-2 text-right">
+        <p className="flex items-center justify-end gap-1 whitespace-nowrap text-sm font-medium">
           <GraduationCap className="h-3.5 w-3.5 text-primary" />
           {s.classCount} {s.classCount === 1 ? "class" : "classes"}
         </p>
-        <p className="text-xs text-muted-foreground">
+        {/* Hidden on small screens so the name isn't squeezed; full detail lives in the drawer. */}
+        <p className="hidden whitespace-nowrap text-xs text-muted-foreground sm:block">
           {s.completedCount} completed
           {s.lastClass ? ` · last ${format(new Date(s.lastClass), "MMM d")}` : ""}
         </p>
