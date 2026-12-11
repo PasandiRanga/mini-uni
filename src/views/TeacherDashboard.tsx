@@ -233,6 +233,9 @@ const TeacherDashboard = () => {
   const widgetPrefs = useWidgetPrefs("miniuni.widgets.teacher");
   const show = widgetPrefs.isVisible;
   const showRight = show("inquiries") || show("calendar");
+  // Left column stacks the classes preview and the wallet so the wallet fills
+  // the space when there are few upcoming classes, instead of sitting below.
+  const showLeft = show("classes") || show("wallet");
 
   // Same links as the mobile dock, grouped for the desktop sidebar.
   const byId = (id: string) => navItems.find((i) => i.id === id)!;
@@ -562,12 +565,62 @@ const TeacherDashboard = () => {
           </div>
           )}
 
-          {(show("classes") || showRight) && (
-          <div className={`grid gap-6 [&>*]:min-w-0 ${show("classes") && showRight ? "lg:grid-cols-3" : ""}`}>
-            {/* Upcoming classes preview - "View all" opens the My Classes tab */}
-            {show("classes") && (
-            <div className={showRight ? "lg:col-span-2" : ""}>
-              <MyClasses preview onViewAll={() => goTab("classes")} />
+          {(showLeft || showRight) && (
+          <div className={`grid gap-6 [&>*]:min-w-0 ${showLeft && showRight ? "lg:grid-cols-3" : ""}`}>
+            {/* Left column: upcoming classes preview + wallet, stacked. */}
+            {showLeft && (
+            <div className={`space-y-6 ${showLeft && showRight ? "lg:col-span-2" : ""}`}>
+              {/* Upcoming classes preview - "View all" opens the My Classes tab */}
+              {show("classes") && <MyClasses preview onViewAll={() => goTab("classes")} />}
+
+              {/* Wallet - ink card */}
+              {show("wallet") && (
+              <div className="relative overflow-hidden rounded-3xl bg-foreground p-7 text-background shadow-elevated grain sm:p-9">
+                <div className="absolute -right-16 -top-16 h-56 w-56 rounded-full bg-primary/20 blur-3xl" />
+                <div className="relative flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between">
+                  <div>
+                    <p className="mb-1 text-xs font-semibold uppercase tracking-[0.18em] text-background/50">Your wallet</p>
+                    <h3 className="mb-6 font-serif text-2xl italic text-background/90">Secure, escrow-based payments.</h3>
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-10">
+                      <div>
+                        <p className="font-serif text-2xl italic tabular-nums xl:text-3xl">{formatMoneyCompact(wallet?.releasedBalance, currency)}</p>
+                        <p className="mt-1 text-xs uppercase tracking-[0.14em] text-background/60">Available</p>
+                      </div>
+                      <div>
+                        <p className="font-serif text-2xl italic tabular-nums xl:text-3xl">{formatMoneyCompact(wallet?.pendingBalance, currency)}</p>
+                        <p className="mt-1 text-xs uppercase tracking-[0.14em] text-background/60">Pending</p>
+                      </div>
+                      <div>
+                        <p className="font-serif text-2xl italic tabular-nums xl:text-3xl">{formatMoneyCompact(wallet?.totalEarnings, currency)}</p>
+                        <p className="mt-1 text-xs uppercase tracking-[0.14em] text-background/60">All time</p>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex w-full flex-col gap-3 lg:w-72">
+                    <Button
+                      className="w-full bg-background text-foreground hover:bg-background/90"
+                      onClick={() => goTab("wallet")}
+                    >
+                      Withdraw Funds
+                    </Button>
+                    <div className="rounded-2xl border border-background/15 bg-background/5 p-4 text-sm">
+                      <p className="font-medium text-background/90">Recent transactions</p>
+                      <div className="mt-3 space-y-2.5">
+                        {(wallet?.transactions || []).slice(0, 3).map((t: any) => (
+                          <div key={t.id} className="flex items-center justify-between text-sm text-background/75">
+                            <span>{t.type}</span>
+                            <span className="font-medium text-background/90">{formatMoney(t.amount, currency)}</span>
+                          </div>
+                        ))}
+                        {(wallet?.transactions || []).length === 0 && (
+                          <p className="text-xs text-background/50">No recent transactions</p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              )}
             </div>
             )}
 
@@ -587,17 +640,35 @@ const TeacherDashboard = () => {
               </div>
               <div className="flex-1 space-y-5 p-6">
                 {inquiries.length === 0 && <p className="text-sm text-muted-foreground">No inquiries yet</p>}
-                {inquiries.map((inq) => (
-                  <div key={inq.id} className="flex items-start gap-3">
-                    <div className={`mt-2 h-1.5 w-1.5 shrink-0 rounded-full ${!inq.read ? 'bg-primary' : 'bg-border'}`} />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium">{inq.sender ? `${inq.sender.firstName} ${inq.sender.lastName}` : 'Student'}</p>
-                      <p className="truncate text-sm text-muted-foreground">{inq.post?.title || inq.post?.subject || ''}</p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">{formatDistanceToNow(new Date(inq.createdAt), { addSuffix: true })}</p>
+                {inquiries.map((inq) => {
+                  // Only a PENDING inquiry still needs a reply; the rest show their outcome.
+                  const pending = inq.status === "PENDING";
+                  const statusChip =
+                    inq.status === "ACCEPTED"
+                      ? { label: "Accepted", className: "bg-success/10 text-success" }
+                      : inq.status === "REJECTED"
+                        ? { label: "Declined", className: "bg-destructive/10 text-destructive" }
+                        : inq.status === "CANCELLED"
+                          ? { label: "Cancelled", className: "bg-muted text-muted-foreground" }
+                          : { label: "Replied", className: "bg-primary/10 text-primary" };
+                  return (
+                    <div key={inq.id} className="flex items-start gap-3">
+                      <div className={`mt-2 h-1.5 w-1.5 shrink-0 rounded-full ${pending ? 'bg-primary' : 'bg-border'}`} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-medium">{inq.sender ? `${inq.sender.firstName} ${inq.sender.lastName}` : 'Student'}</p>
+                        <p className="truncate text-sm text-muted-foreground">{inq.post?.title || inq.post?.subject || ''}</p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">{formatDistanceToNow(new Date(inq.createdAt), { addSuffix: true })}</p>
+                      </div>
+                      {pending ? (
+                        <Button variant="ghost" size="sm" className="shrink-0" onClick={() => goTab("inquiries")}>Reply</Button>
+                      ) : (
+                        <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${statusChip.className}`}>
+                          {statusChip.label}
+                        </span>
+                      )}
                     </div>
-                    <Button variant="ghost" size="sm" className="shrink-0" onClick={() => goTab("inquiries")}>Reply</Button>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
               <div className="border-t border-border/60 p-4">
                 <Button variant="outline" className="w-full" onClick={() => goTab("inquiries")}>View all inquiries</Button>
@@ -617,55 +688,6 @@ const TeacherDashboard = () => {
             )}
             </div>
             )}
-          </div>
-          )}
-
-          {/* Wallet - ink card */}
-          {show("wallet") && (
-          <div className="relative mt-6 overflow-hidden rounded-3xl bg-foreground p-7 text-background shadow-elevated grain sm:p-9">
-            <div className="absolute -right-16 -top-16 h-56 w-56 rounded-full bg-primary/20 blur-3xl" />
-            <div className="relative flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between">
-              <div>
-                <p className="mb-1 text-xs font-semibold uppercase tracking-[0.18em] text-background/50">Your wallet</p>
-                <h3 className="mb-6 font-serif text-2xl italic text-background/90">Secure, escrow-based payments.</h3>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-10">
-                  <div>
-                    <p className="font-serif text-2xl italic tabular-nums xl:text-3xl">{formatMoneyCompact(wallet?.releasedBalance, currency)}</p>
-                    <p className="mt-1 text-xs uppercase tracking-[0.14em] text-background/60">Available</p>
-                  </div>
-                  <div>
-                    <p className="font-serif text-2xl italic tabular-nums xl:text-3xl">{formatMoneyCompact(wallet?.pendingBalance, currency)}</p>
-                    <p className="mt-1 text-xs uppercase tracking-[0.14em] text-background/60">Pending</p>
-                  </div>
-                  <div>
-                    <p className="font-serif text-2xl italic tabular-nums xl:text-3xl">{formatMoneyCompact(wallet?.totalEarnings, currency)}</p>
-                    <p className="mt-1 text-xs uppercase tracking-[0.14em] text-background/60">All time</p>
-                  </div>
-                </div>
-              </div>
-              <div className="flex w-full flex-col gap-3 lg:w-72">
-                <Button
-                  className="w-full bg-background text-foreground hover:bg-background/90"
-                  onClick={() => goTab("wallet")}
-                >
-                  Withdraw Funds
-                </Button>
-                <div className="rounded-2xl border border-background/15 bg-background/5 p-4 text-sm">
-                  <p className="font-medium text-background/90">Recent transactions</p>
-                  <div className="mt-3 space-y-2.5">
-                    {(wallet?.transactions || []).slice(0, 3).map((t: any) => (
-                      <div key={t.id} className="flex items-center justify-between text-sm text-background/75">
-                        <span>{t.type}</span>
-                        <span className="font-medium text-background/90">{formatMoney(t.amount, currency)}</span>
-                      </div>
-                    ))}
-                    {(wallet?.transactions || []).length === 0 && (
-                      <p className="text-xs text-background/50">No recent transactions</p>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
           </div>
           )}
           </>
