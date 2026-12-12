@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { CreatePostModalProvider } from "@/contexts/CreatePostModalContext";
+import { TeacherProfileProvider } from "@/contexts/TeacherProfileContext";
 import GoogleOneTap from "@/components/auth/GoogleOneTap";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "next-themes";
@@ -16,10 +17,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
             <ThemeProvider attribute="class" defaultTheme="light" forcedTheme="light">
                 <AuthProvider>
                     <CreatePostModalProvider>
-                        <TooltipProvider>
-                            {children}
-                            <GoogleOneTap />
-                        </TooltipProvider>
+                        <TeacherProfileProvider>
+                            <TooltipProvider>
+                                {children}
+                                <GoogleOneTap />
+                            </TooltipProvider>
+                        </TeacherProfileProvider>
                     </CreatePostModalProvider>
                 </AuthProvider>
             </ThemeProvider>

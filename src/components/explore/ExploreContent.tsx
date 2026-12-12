@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCreatePostModal } from "@/contexts/CreatePostModalContext";
+import { useTeacherProfile } from "@/contexts/TeacherProfileContext";
 import { useTeacherStatus } from "@/hooks/useTeacherStatus";
 import { applyPostChange, onPostChanged } from "@/lib/postEvents";
 import { formatMoney } from "@/lib/currency";
@@ -137,6 +138,7 @@ const ExploreContent: React.FC = () => {
   const { toast } = useToast();
   const { user, isAuthenticated } = useAuth();
   const { openCreatePost } = useCreatePostModal();
+  const { openTeacherProfile } = useTeacherProfile();
   // Teachers waiting on admin approval can browse but not post or respond yet.
   const { isTeacher: viewerIsTeacher, isApproved: teacherApproved } = useTeacherStatus();
   const teacherLocked = viewerIsTeacher && !teacherApproved;
@@ -431,7 +433,7 @@ const ExploreContent: React.FC = () => {
                   <p className="col-span-full py-10 text-center text-muted-foreground">No teachers found matching your filters.</p>
                 )}
                 {filteredTeachers.map((t) => (
-                  <TeacherCard key={t.id} teacher={t} onView={() => setViewPerson({ id: t.id, type: "teacher" })} />
+                  <TeacherCard key={t.id} teacher={t} onView={() => openTeacherProfile(t.id, `${t.firstName} ${t.lastName}`.trim())} />
                 ))}
               </div>
             ) : showPeople && postType === "students" ? (
@@ -542,7 +544,7 @@ const ExploreContent: React.FC = () => {
                                 user?.role?.toUpperCase() === 'STUDENT' && user.id !== post.user?.id ? (
                                   <Button size="sm" variant="hero" onClick={() => setBookPost(post as unknown as BookablePost)}>Request class</Button>
                                 ) : (
-                                  <Button size="sm" variant="hero" onClick={() => router.push(`/teachers/${post.user?.id}`)}>Contact Teacher</Button>
+                                  <Button size="sm" variant="hero" onClick={(e) => { e.stopPropagation(); if (post.user) openTeacherProfile(post.user.id, `${post.user.firstName} ${post.user.lastName}`.trim()); }}>Contact Teacher</Button>
                                 )
                               )}
                             </div>
@@ -566,7 +568,7 @@ const ExploreContent: React.FC = () => {
                         <div className="flex items-center gap-3">
                           <button
                             type="button"
-                            onClick={() => post.user && setViewPerson({ id: post.user.id, type: isTeacherPost ? "teacher" : "student" })}
+                            onClick={() => post.user && (isTeacherPost ? openTeacherProfile(post.user.id, authorName) : setViewPerson({ id: post.user.id, type: "student" }))}
                             className="flex h-12 w-12 items-center justify-center rounded-xl gradient-hero text-lg font-semibold text-primary-foreground transition-transform hover:scale-105"
                             aria-label={`View ${authorName}`}
                           >
@@ -575,7 +577,7 @@ const ExploreContent: React.FC = () => {
                           <div>
                             <button
                               type="button"
-                              onClick={() => post.user && setViewPerson({ id: post.user.id, type: isTeacherPost ? "teacher" : "student" })}
+                              onClick={() => post.user && (isTeacherPost ? openTeacherProfile(post.user.id, authorName) : setViewPerson({ id: post.user.id, type: "student" }))}
                               className="font-semibold transition-colors hover:text-primary"
                             >
                               {authorName}
