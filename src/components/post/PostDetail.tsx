@@ -16,6 +16,7 @@ import { CLASS_TYPE_LABELS } from "@/components/post/postCardBits";
 import PostActions from "@/components/post/PostActions";
 import BookClassModal, { type BookablePost } from "@/components/post/BookClassModal";
 import RespondDialog from "@/components/post/RespondDialog";
+import { useTeacherProfile } from "@/contexts/TeacherProfileContext";
 import { useMyResponses } from "@/hooks/useMyResponses";
 import { useMyBookedPosts, bookedLabel } from "@/hooks/useMyBookedPosts";
 
@@ -96,6 +97,7 @@ const PostDetail = ({ postId, initialPost, onNavigate }: PostDetailProps) => {
   const [missing, setMissing] = useState(false);
   const [bookPost, setBookPost] = useState<BookablePost | null>(null);
   const [respondOpen, setRespondOpen] = useState(false);
+  const { openTeacherProfile } = useTeacherProfile();
   const { hasResponded, markResponded } = useMyResponses();
   const { bookingStatusFor, markBooked } = useMyBookedPosts();
 
@@ -215,7 +217,7 @@ const PostDetail = ({ postId, initialPost, onNavigate }: PostDetailProps) => {
     }
     if (isTeacherPost && post.user) {
       return (
-        <Button variant="outline" className="w-full" onClick={() => go(`/teachers/${post.user!.id}`)}>
+        <Button variant="outline" className="w-full" onClick={() => openTeacherProfile(post.user!.id, authorName)}>
           View teacher profile
         </Button>
       );
@@ -243,7 +245,7 @@ const PostDetail = ({ postId, initialPost, onNavigate }: PostDetailProps) => {
               </div>
               <div className="min-w-0">
                 {post.user ? (
-                  <button type="button" onClick={() => go(`${isTeacherPost ? "/teachers" : "/students"}/${post.user!.id}`)} className="block truncate font-semibold hover:text-primary">
+                  <button type="button" onClick={() => (isTeacherPost ? openTeacherProfile(post.user!.id, authorName) : go(`/students/${post.user!.id}`))} className="block truncate font-semibold hover:text-primary">
                     {authorName}
                   </button>
                 ) : (

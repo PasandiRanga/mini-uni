@@ -1,8 +1,8 @@
 'use client';
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { GraduationCap } from "lucide-react";
+import { useTeacherProfile } from "@/contexts/TeacherProfileContext";
 
 export type MyTeacher = {
   id: string;
@@ -18,7 +18,7 @@ export type MyTeacher = {
  * card's View All, or the sidebar.
  */
 export default function MyTeachers({ teachers, loading }: { teachers: MyTeacher[]; loading?: boolean }) {
-  const router = useRouter();
+  const { openTeacherProfile } = useTeacherProfile();
 
   return (
     <div className="space-y-6">
@@ -57,9 +57,13 @@ export default function MyTeachers({ teachers, loading }: { teachers: MyTeacher[
               </div>
 
               {/* Name on its own full-width line so it never truncates. */}
-              <Link href={`/teachers/${t.id}`} className="text-lg font-bold leading-snug transition-colors hover:text-primary">
+              <button
+                type="button"
+                onClick={() => openTeacherProfile(t.id, `${t.firstName} ${t.lastName}`.trim())}
+                className="text-left text-lg font-bold leading-snug transition-colors hover:text-primary"
+              >
                 {t.firstName} {t.lastName}
-              </Link>
+              </button>
 
               <div className="mt-3 mb-4 flex flex-wrap gap-1.5">
                 {t.subjects.length === 0 ? (
@@ -71,7 +75,7 @@ export default function MyTeachers({ teachers, loading }: { teachers: MyTeacher[
                 )}
               </div>
 
-              <Button variant="outline" className="mt-auto w-full" onClick={() => router.push(`/teachers/${t.id}`)}>
+              <Button variant="outline" className="mt-auto w-full" onClick={() => openTeacherProfile(t.id, `${t.firstName} ${t.lastName}`.trim())}>
                 View profile
               </Button>
             </div>

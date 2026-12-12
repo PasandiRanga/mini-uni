@@ -5,8 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
-import { useToast } from "@/hooks/use-toast";
+import { useTeacherProfile } from "@/contexts/TeacherProfileContext";
 import { useAuth } from "@/contexts/AuthContext";
 import Footer from "@/components/layout/Footer";
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -31,9 +30,9 @@ const FindTeacher: React.FC = () => {
   const [viewType, setViewType] = useState<'grid' | 'compact'>('grid');
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
-  const { toast } = useToast();
-  const { isAuthenticated, user } = useAuth();
+  const { user } = useAuth();
   const router = useRouter();
+  const { openTeacherProfile } = useTeacherProfile();
 
   // Teachers don't browse for teachers - send them back to their dashboard.
   useEffect(() => {
@@ -181,7 +180,7 @@ const FindTeacher: React.FC = () => {
                               <div className="flex items-center gap-4">
                                 <div className="w-14 h-14 rounded-2xl gradient-hero flex items-center justify-center text-primary-foreground font-bold text-xl">{(t.firstName || '').charAt(0)}{(t.lastName || '').charAt(0)}</div>
                                 <div>
-                                  <Link href={`/teachers/${t.id}`} className="font-bold text-xl hover:text-primary transition-colors">{t.firstName} {t.lastName}</Link>
+                                  <button type="button" onClick={() => openTeacherProfile(t.id, `${t.firstName} ${t.lastName}`.trim())} className="text-left font-bold text-xl hover:text-primary transition-colors">{t.firstName} {t.lastName}</button>
                                   <div className="flex items-center gap-2 mt-1">
                                     <Badge variant="secondary" className="text-[10px] h-5">Verified</Badge>
                                     <RatingBadge rating={t.rating} count={t.reviewCount} className="text-sm" />
@@ -212,10 +211,7 @@ const FindTeacher: React.FC = () => {
                   <TeacherCard
                     key={t.id}
                     teacher={t}
-                    onView={() => {
-                      if (!isAuthenticated) { toast({ title: 'Sign in to contact' }); router.push('/auth'); return; }
-                      router.push(`/teachers/${t.id}`);
-                    }}
+                    onView={() => openTeacherProfile(t.id, `${t.firstName} ${t.lastName}`.trim())}
                   />
                 );
               })}
