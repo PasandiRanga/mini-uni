@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { expireStaleReschedules } from "@/lib/reschedule";
 import prisma from "@/lib/prisma";
 import { requireSelfOrAdmin } from "@/lib/adminAuth";
 import { inAfterClassWindow, settleFinishedBookings } from "@/lib/bookings";
@@ -22,6 +23,7 @@ export async function GET(request: Request, props: { params: Promise<{ studentId
         // views and stats. The default stays limited to active bookings.
         const all = new URL(request.url).searchParams.get("scope") === "all";
 
+        await expireStaleReschedules();
         const bookings = await prisma.booking.findMany({
             where: {
                 studentId,
@@ -36,14 +38,22 @@ export async function GET(request: Request, props: { params: Promise<{ studentId
                 dispute: { select: { reason: true, details: true, evidenceUrls: true, status: true, teacherResponse: true, teacherResponseEvidence: true, resolutionNote: true, createdAt: true } },
                 // Only to tell whether the teacher has been paid yet.
                 walletTransactions: { where: { type: "RELEASE" }, select: { id: true } },
+                rescheduleRequests: {
+                    where: { status: "PENDING" },
+                    select: { id: true, proposedById: true, newStartTime: true, newEndTime: true, note: true, createdAt: true },
+                    take: 1,
+                },
+                _count: { select: { messages: { where: { senderId: { not: studentId }, readAt: null } } } },
             },
             orderBy: { createdAt: "desc" },
             take: all ? 100 : 20,
         });
 
         return NextResponse.json(
-            bookings.map(({ walletTransactions, ...b }) => ({
+            bookings.map(({ walletTransactions, rescheduleRequests, _count, ...b }) => ({
                 ...b,
+                unreadMessages: _count.messages,
+                pendingReschedule: rescheduleRequests[0] ?? null,
                 // Mirrors canReportBooking, so the button only shows when the report will be accepted.
                 canReport:
                     !b.dispute &&

@@ -6,8 +6,8 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
   directUrl = env("DIRECT_URL")
 }
 
@@ -70,24 +70,24 @@ enum PaymentStatus {
 }
 
 enum WalletTransactionType {
-  DEPOSIT    // teacher: a paid booking lands in escrow
+  DEPOSIT // teacher: a paid booking lands in escrow
   WITHDRAWAL // teacher: money requested out to a bank account
-  RELEASE    // teacher: escrow clears into the withdrawable balance
-  REVERSAL   // teacher: escrow taken back when a booking is cancelled
-  TOP_UP     // student: money added to the wallet by card
-  PAYMENT    // student: wallet balance spent on a class
-  REFUND     // student: a cancelled booking's money returned to the wallet
+  RELEASE // teacher: escrow clears into the withdrawable balance
+  REVERSAL // teacher: escrow taken back when a booking is cancelled
+  TOP_UP // student: money added to the wallet by card
+  PAYMENT // student: wallet balance spent on a class
+  REFUND // student: a cancelled booking's money returned to the wallet
   COMMISSION // teacher: platform fee kept back when escrow releases
   ABSENCE_FEE // student: 10% kept by the platform when the student no-shows
-  PENALTY    // teacher: 10% charged for a no-show (teacher didn't show, or both didn't)
+  PENALTY // teacher: 10% charged for a no-show (teacher didn't show, or both didn't)
 }
 
 enum WithdrawalStatus {
-  PENDING    // requested by the teacher, awaiting payout
+  PENDING // requested by the teacher, awaiting payout
   PROCESSING // payout initiated
-  PAID       // money sent
-  REJECTED   // refused — amount returned to the wallet
-  CANCELLED  // withdrawn by the teacher — amount returned to the wallet
+  PAID // money sent
+  REJECTED // refused — amount returned to the wallet
+  CANCELLED // withdrawn by the teacher — amount returned to the wallet
 }
 
 enum NotificationType {
@@ -101,42 +101,49 @@ enum NotificationType {
   BOOKING_CANCELLED
   TOPUP_SUBMITTED
   TOPUP_REVIEWED
+  CLASS_REMINDER
+  MESSAGE_RECEIVED
+  RESCHEDULE_REQUEST
 }
 
 model User {
-  id            String    @id @default(cuid())
-  email         String    @unique
-  password      String?   // null for accounts created via Google sign-in (no password)
-  firstName     String
-  lastName      String
-  phone         String?
-  role          UserRole  @default(STUDENT)
-  isActive      Boolean   @default(true)
-  emailVerified Boolean   @default(false)
-  emailOtp        String?   // bcrypt hash of the current verification code
-  emailOtpExpiry  DateTime? // when the current code expires
+  id                String    @id @default(cuid())
+  email             String    @unique
+  password          String? // null for accounts created via Google sign-in (no password)
+  firstName         String
+  lastName          String
+  phone             String?
+  role              UserRole  @default(STUDENT)
+  isActive          Boolean   @default(true)
+  emailVerified     Boolean   @default(false)
+  emailOtp          String? // bcrypt hash of the current verification code
+  emailOtpExpiry    DateTime? // when the current code expires
   passwordChangedAt DateTime? // sessions issued before this are signed out
-  notifyEmail   Boolean   @default(true) // notification preference: email
-  notifyInApp   Boolean   @default(true) // notification preference: in-app
-  currency      String    @default("LKR") // account display + transaction currency (LKR | USD)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  notifyEmail       Boolean   @default(true) // notification preference: email
+  notifyInApp       Boolean   @default(true) // notification preference: in-app
+  currency          String    @default("LKR") // account display + transaction currency (LKR | USD)
+  suspensionReason  String? // why an admin deactivated the account (students; teachers use TeacherProfile)
+  deletedAt         DateTime? // set when the user deleted their account; personal data is wiped
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   // Relations
-  teacherProfile TeacherProfile?
-  studentProfile StudentProfile?
-  posts          Post[]
-  inquiriesSent  Inquiry[] @relation("InquirySender")
-  inquiriesReceived Inquiry[] @relation("InquiryReceiver")
-  bookingsAsStudent Booking[] @relation("StudentBooking")
-  bookingsAsTeacher Booking[] @relation("TeacherBooking")
-  wallet         Wallet?
-  notifications  Notification[]
-  postLikes      PostLike[]
-  reviewsGiven    Review[] @relation("ReviewAuthor")
-  reviewsReceived Review[] @relation("ReviewTeacher")
-  disputesOpened  Dispute[] @relation("DisputeReporter")
-  googleAccount   GoogleAccount?
+  teacherProfile     TeacherProfile?
+  studentProfile     StudentProfile?
+  posts              Post[]
+  inquiriesSent      Inquiry[]           @relation("InquirySender")
+  inquiriesReceived  Inquiry[]           @relation("InquiryReceiver")
+  bookingsAsStudent  Booking[]           @relation("StudentBooking")
+  bookingsAsTeacher  Booking[]           @relation("TeacherBooking")
+  wallet             Wallet?
+  notifications      Notification[]
+  postLikes          PostLike[]
+  reviewsGiven       Review[]            @relation("ReviewAuthor")
+  reviewsReceived    Review[]            @relation("ReviewTeacher")
+  disputesOpened     Dispute[]           @relation("DisputeReporter")
+  googleAccount      GoogleAccount?
+  bookingMessages    BookingMessage[]
+  rescheduleRequests RescheduleRequest[]
 
   @@index([email])
   @@index([role])
@@ -149,7 +156,7 @@ model User {
 model GoogleAccount {
   id           String   @id @default(cuid())
   userId       String   @unique
-  email        String?  // the Google address they connected, shown in settings
+  email        String? // the Google address they connected, shown in settings
   refreshToken String   @db.Text
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -160,35 +167,35 @@ model GoogleAccount {
 }
 
 model TeacherProfile {
-  id          String   @id @default(cuid())
-  userId      String   @unique
-  bio         String?
-  experience  Int?     // years of experience
-  subjects    String[] // array of subjects taught
+  id         String   @id @default(cuid())
+  userId     String   @unique
+  bio        String?
+  experience Int? // years of experience
+  subjects   String[] // array of subjects taught
   hourlyRate Decimal? @db.Decimal(10, 2)
 
   // Personal details (profile step 1)
   fullName         String?
   nameWithInitials String?
   contactNumber    String?
-  contactNumber2   String?  // optional secondary contact
+  contactNumber2   String? // optional secondary contact
   address          String?
   country          String?
   postalCode       String?
 
   // Identity verification (profile step 2)
-  idType           String?  // NIC | LICENSE | PASSPORT
+  idType String? // NIC | LICENSE | PASSPORT
 
   // Academic / professional background (profile step 3)
-  employmentStatus String?  // STUDENT | UNDERGRADUATE | GRADUATE | OTHER
-  universityName   String?  // for undergraduates; for school students, the school's name
+  employmentStatus  String? // STUDENT | UNDERGRADUATE | GRADUATE | OTHER
+  universityName    String? // for undergraduates; for school students, the school's name
   universityCountry String?
-  stream           String?  // school students: A/L stream (Physical Science, Commerce, …)
-  examYear         String?  // school students: A/L exam year
-  workingStatus    String?  // for graduates
-  profession       String?
-  employer         String?
-  otherBackground  String?  // free-text background, for the OTHER status
+  stream            String? // school students: A/L stream (Physical Science, Commerce, …)
+  examYear          String? // school students: A/L exam year
+  workingStatus     String? // for graduates
+  profession        String?
+  employer          String?
+  otherBackground   String? // free-text background, for the OTHER status
 
   // Bank details (for withdrawals — managed from Settings)
   bankAccountName   String?
@@ -196,13 +203,14 @@ model TeacherProfile {
   bankName          String?
   bankBranch        String?
 
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  user                User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  verificationDocs    VerificationDocument[]
-  verificationStatus  VerificationStatus    @default(PENDING)
-  suspensionReason    String?               // shown to the teacher while SUSPENDED
+  user               User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verificationDocs   VerificationDocument[]
+  verificationStatus VerificationStatus     @default(PENDING)
+  suspensionReason   String? // shown to the teacher while SUSPENDED
+  defaultClassLink   String? // their usual meeting room, added to new classes with no Meet link
 
   @@map("teacher_profiles")
 }
@@ -221,16 +229,16 @@ model StudentProfile {
 }
 
 model VerificationDocument {
-  id          String             @id @default(cuid())
-  teacherId   String
-  documentType String            // e.g., "ID", "QUALIFICATION", "CERTIFICATE"
-  documentUrl String             // URL to stored document
-  status      VerificationStatus @default(PENDING)
-  reviewedBy  String?           // Admin user ID
-  reviewedAt  DateTime?
+  id              String             @id @default(cuid())
+  teacherId       String
+  documentType    String // e.g., "ID", "QUALIFICATION", "CERTIFICATE"
+  documentUrl     String // URL to stored document
+  status          VerificationStatus @default(PENDING)
+  reviewedBy      String? // Admin user ID
+  reviewedAt      DateTime?
   rejectionReason String?
-  createdAt   DateTime          @default(now())
-  updatedAt   DateTime          @updatedAt
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
 
   teacher TeacherProfile @relation(fields: [teacherId], references: [id], onDelete: Cascade)
 
@@ -240,28 +248,28 @@ model VerificationDocument {
 }
 
 model Post {
-  id          String   @id @default(cuid())
-  userId      String
-  type        PostType
-  title       String
-  description String   @db.Text
-  subject     String
-  grade       String?  // for student requests
-  syllabus    String?  // for student requests
-  fee         Decimal? @db.Decimal(10, 2) // for teacher offerings (per-class, = rate × duration)
-  ratePerHour Decimal? @db.Decimal(10, 2) // for teacher offerings — hourly rate
-  currency    String   @default("LKR")    // currency of the fee (LKR | USD)
-  experience  Int?     // for teacher offerings
-  classTypes  ClassType[]                 // INDIVIDUAL | GROUP | MASS (teacher may offer several)
-  maxStudents Int?                         // optional cap for GROUP classes
-  groupRatePerHour Decimal? @db.Decimal(10, 2) // per-student hourly rate for GROUP seats
-  groupFee    Decimal? @db.Decimal(10, 2)  // per-student price of one GROUP class (= group rate × duration)
-  thumbnailUrl String? @db.Text           // optional class thumbnail (data URL or URL)
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id               String      @id @default(cuid())
+  userId           String
+  type             PostType
+  title            String
+  description      String      @db.Text
+  subject          String
+  grade            String? // for student requests
+  syllabus         String? // for student requests
+  fee              Decimal?    @db.Decimal(10, 2) // for teacher offerings (per-class, = rate × duration)
+  ratePerHour      Decimal?    @db.Decimal(10, 2) // for teacher offerings — hourly rate
+  currency         String      @default("LKR") // currency of the fee (LKR | USD)
+  experience       Int? // for teacher offerings
+  classTypes       ClassType[] // INDIVIDUAL | GROUP | MASS (teacher may offer several)
+  maxStudents      Int? // optional cap for GROUP classes
+  groupRatePerHour Decimal?    @db.Decimal(10, 2) // per-student hourly rate for GROUP seats
+  groupFee         Decimal?    @db.Decimal(10, 2) // per-student price of one GROUP class (= group rate × duration)
+  thumbnailUrl     String?     @db.Text // optional class thumbnail (data URL or URL)
+  isActive         Boolean     @default(true)
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
 
-  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   inquiries Inquiry[]
   timeSlots TimeSlot[]
   likes     PostLike[]
@@ -289,26 +297,26 @@ model PostLike {
 }
 
 model Inquiry {
-  id          String        @id @default(cuid())
-  postId      String
-  senderId    String
-  receiverId  String
-  message     String        @db.Text
-  status      InquiryStatus @default(PENDING)
+  id                String        @id @default(cuid())
+  postId            String
+  senderId          String
+  receiverId        String
+  message           String        @db.Text
+  status            InquiryStatus @default(PENDING)
   // A teacher's reply to a student request is a priced, timed offer: accepting it
   // charges the student and books the class, like booking a teacher's offering.
-  proposedRate      Decimal?  @db.Decimal(10, 2) // teacher's hourly rate
+  proposedRate      Decimal?      @db.Decimal(10, 2) // teacher's hourly rate
   proposedStartTime DateTime? // proposed class start
   proposedEndTime   DateTime? // proposed class end
-  proposedFee       Decimal?  @db.Decimal(10, 2) // total to pay = rate x hours
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
+  proposedFee       Decimal?      @db.Decimal(10, 2) // total to pay = rate x hours
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
 
-  post     Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
-  sender   User   @relation("InquirySender", fields: [senderId], references: [id], onDelete: Cascade)
-  receiver User   @relation("InquiryReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+  post      Post       @relation(fields: [postId], references: [id], onDelete: Cascade)
+  sender    User       @relation("InquirySender", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver  User       @relation("InquiryReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
   timeSlots TimeSlot[]
-  booking  Booking?
+  booking   Booking?
 
   @@index([postId])
   @@index([senderId])
@@ -318,15 +326,15 @@ model Inquiry {
 }
 
 model TimeSlot {
-  id          String          @id @default(cuid())
-  postId      String?
-  inquiryId   String?
-  startTime   DateTime
-  endTime     DateTime
-  status      TimeSlotStatus  @default(AVAILABLE) // AVAILABLE while it can still take a booking (a seat, for groups)
-  bookedAs    ClassType?      // set by the first booking: an INDIVIDUAL booking takes the whole slot, GROUP bookings share it
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
+  id        String         @id @default(cuid())
+  postId    String?
+  inquiryId String?
+  startTime DateTime
+  endTime   DateTime
+  status    TimeSlotStatus @default(AVAILABLE) // AVAILABLE while it can still take a booking (a seat, for groups)
+  bookedAs  ClassType? // set by the first booking: an INDIVIDUAL booking takes the whole slot, GROUP bookings share it
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
 
   post     Post?     @relation(fields: [postId], references: [id], onDelete: Cascade)
   inquiry  Inquiry?  @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
@@ -340,35 +348,39 @@ model TimeSlot {
 }
 
 model Booking {
-  id                String        @id @default(cuid())
-  inquiryId         String        @unique
-  studentId         String
-  teacherId         String
-  timeSlotId        String        // several bookings share a GROUP slot, one per student
-  classType         ClassType     @default(INDIVIDUAL)
-  status            BookingStatus @default(PENDING_PAYMENT)
-  fee               Decimal       @db.Decimal(10, 2)
-  googleMeetLink    String?
-  studentConfirmed  Boolean       @default(false)
-  teacherConfirmed  Boolean       @default(false)
-  teacherMarkedAbsent Boolean     @default(false) // teacher reported the student didn't show
-  teacherNoShowNote     String?   @db.Text          // optional note the teacher added when reporting a no-show
-  teacherNoShowEvidence String[]  @default([])       // evidence (images, PDFs, recordings) the teacher uploaded for a no-show
-  settlementOutcome String?       // once settled: COMPLETED | STUDENT_NO_SHOW | TEACHER_NO_SHOW | BOTH_NO_SHOW
-  completedAt       DateTime?
-  cancelledAt       DateTime?
-  cancellationReason String?      @db.Text
-  createdAt         DateTime      @default(now())
-  updatedAt         DateTime      @updatedAt
+  id                    String        @id @default(cuid())
+  inquiryId             String        @unique
+  studentId             String
+  teacherId             String
+  timeSlotId            String // several bookings share a GROUP slot, one per student
+  classType             ClassType     @default(INDIVIDUAL)
+  status                BookingStatus @default(PENDING_PAYMENT)
+  fee                   Decimal       @db.Decimal(10, 2)
+  googleMeetLink        String?
+  studentConfirmed      Boolean       @default(false)
+  teacherConfirmed      Boolean       @default(false)
+  teacherMarkedAbsent   Boolean       @default(false) // teacher reported the student didn't show
+  teacherNoShowNote     String?       @db.Text // optional note the teacher added when reporting a no-show
+  teacherNoShowEvidence String[]      @default([]) // evidence (images, PDFs, recordings) the teacher uploaded for a no-show
+  settlementOutcome     String? // once settled: COMPLETED | STUDENT_NO_SHOW | TEACHER_NO_SHOW | BOTH_NO_SHOW
+  completedAt           DateTime?
+  reminder24SentAt      DateTime? // "class tomorrow" reminder sent
+  reminder1hSentAt      DateTime? // "class in an hour" reminder sent
+  cancelledAt           DateTime?
+  cancellationReason    String?       @db.Text
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
 
-  inquiry   Inquiry   @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
-  student   User      @relation("StudentBooking", fields: [studentId], references: [id], onDelete: Cascade)
-  teacher   User      @relation("TeacherBooking", fields: [teacherId], references: [id], onDelete: Cascade)
-  timeSlot  TimeSlot  @relation(fields: [timeSlotId], references: [id], onDelete: Cascade)
-  payment   Payment?
-  review    Review?
-  dispute   Dispute?
+  inquiry            Inquiry             @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
+  student            User                @relation("StudentBooking", fields: [studentId], references: [id], onDelete: Cascade)
+  teacher            User                @relation("TeacherBooking", fields: [teacherId], references: [id], onDelete: Cascade)
+  timeSlot           TimeSlot            @relation(fields: [timeSlotId], references: [id], onDelete: Cascade)
+  payment            Payment?
+  review             Review?
+  dispute            Dispute?
   walletTransactions WalletTransaction[]
+  messages           BookingMessage[]
+  rescheduleRequests RescheduleRequest[]
 
   @@index([studentId])
   @@index([teacherId])
@@ -382,15 +394,15 @@ model Booking {
 }
 
 model Payment {
-  id            String        @id @default(cuid())
-  bookingId     String        @unique
-  gatewayPaymentId String?    @unique // PayHere's payment_id, once the payment settles
-  amount        Decimal       @db.Decimal(10, 2)
-  status        PaymentStatus @default(PENDING)
-  currency      String        @default("LKR")
-  metadata      Json?         // Additional payment metadata
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  id               String        @id @default(cuid())
+  bookingId        String        @unique
+  gatewayPaymentId String?       @unique // PayHere's payment_id, once the payment settles
+  amount           Decimal       @db.Decimal(10, 2)
+  status           PaymentStatus @default(PENDING)
+  currency         String        @default("LKR")
+  metadata         Json? // Additional payment metadata
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
 
   booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 
@@ -410,7 +422,7 @@ model Wallet {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   transactions WalletTransaction[]
   withdrawals  Withdrawal[]
 
@@ -419,17 +431,17 @@ model Wallet {
 }
 
 model WalletTransaction {
-  id            String                @id @default(cuid())
-  walletId      String
-  bookingId     String?
-  type          WalletTransactionType
-  amount        Decimal               @db.Decimal(10, 2)
-  description   String?               @db.Text
-  status        String                @default("PENDING") // PENDING, COMPLETED, FAILED
-  reference     String?               @unique // gateway id for money moving in, e.g. a manual top-up's slip reference
-  slipUrl       String?               @db.Text // bank deposit slip for a manual TOP_UP, verified by an admin
-  createdAt     DateTime              @default(now())
-  updatedAt     DateTime              @updatedAt
+  id          String                @id @default(cuid())
+  walletId    String
+  bookingId   String?
+  type        WalletTransactionType
+  amount      Decimal               @db.Decimal(10, 2)
+  description String?               @db.Text
+  status      String                @default("PENDING") // PENDING, COMPLETED, FAILED
+  reference   String?               @unique // gateway id for money moving in, e.g. a manual top-up's slip reference
+  slipUrl     String?               @db.Text // bank deposit slip for a manual TOP_UP, verified by an admin
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
 
   wallet     Wallet      @relation(fields: [walletId], references: [id], onDelete: Cascade)
   booking    Booking?    @relation(fields: [bookingId], references: [id], onDelete: SetNull)
@@ -461,7 +473,7 @@ model Withdrawal {
   bankName          String?
   bankBranch        String?
 
-  reference   String?   // payout/transfer reference once paid
+  reference   String? // payout/transfer reference once paid
   note        String?   @db.Text // rejection reason or admin note
   processedAt DateTime?
   createdAt   DateTime  @default(now())
@@ -482,7 +494,7 @@ model Notification {
   title     String
   message   String           @db.Text
   isRead    Boolean          @default(false)
-  metadata  Json?            // Additional notification data
+  metadata  Json? // Additional notification data
   createdAt DateTime         @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -500,7 +512,7 @@ model Review {
   bookingId String   @unique
   studentId String
   teacherId String
-  rating    Int      // 1–5 stars
+  rating    Int // 1–5 stars
   comment   String?  @db.Text
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -518,23 +530,59 @@ model Review {
 // stays on hold; an admin settles it by refunding the student or paying the
 // teacher.
 model Dispute {
-  id              String    @id @default(cuid())
-  bookingId       String    @unique
-  reportedById    String
-  reason          String    // NO_SHOW | ENDED_EARLY | QUALITY | TECHNICAL | OTHER
-  details         String    @db.Text
-  evidenceUrls    String[]  @default([]) // optional evidence the student uploaded (images, PDFs, recordings)
-  teacherResponse String?   @db.Text // the teacher's side, added while OPEN
-  teacherResponseEvidence String[] @default([]) // optional evidence the teacher attached to their response
-  status          String    @default("OPEN") // OPEN | REFUNDED | RELEASED
-  resolutionNote  String?   @db.Text // admin's note, shown to both sides
-  resolvedAt      DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  id                      String    @id @default(cuid())
+  bookingId               String    @unique
+  reportedById            String
+  reason                  String // NO_SHOW | ENDED_EARLY | QUALITY | TECHNICAL | OTHER
+  details                 String    @db.Text
+  evidenceUrls            String[]  @default([]) // optional evidence the student uploaded (images, PDFs, recordings)
+  teacherResponse         String?   @db.Text // the teacher's side, added while OPEN
+  teacherResponseEvidence String[]  @default([]) // optional evidence the teacher attached to their response
+  status                  String    @default("OPEN") // OPEN | REFUNDED | RELEASED
+  resolutionNote          String?   @db.Text // admin's note, shown to both sides
+  resolvedAt              DateTime?
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
 
   booking    Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   reportedBy User    @relation("DisputeReporter", fields: [reportedById], references: [id], onDelete: Cascade)
 
   @@index([status])
   @@map("disputes")
+}
+
+// A note between the student and teacher of one booked class.
+model BookingMessage {
+  id        String    @id @default(cuid())
+  bookingId String
+  senderId  String
+  body      String    @db.Text
+  readAt    DateTime? // when the other side first saw it
+  createdAt DateTime  @default(now())
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  sender  User    @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId, createdAt])
+  @@map("booking_messages")
+}
+
+// One side proposes moving a one-to-one class to a new time; the other accepts
+// or declines. Accepting moves the class's time slot. No fee either way.
+model RescheduleRequest {
+  id           String    @id @default(cuid())
+  bookingId    String
+  proposedById String
+  newStartTime DateTime
+  newEndTime   DateTime
+  note         String?   @db.Text
+  status       String    @default("PENDING") // PENDING | ACCEPTED | DECLINED | WITHDRAWN | EXPIRED
+  respondedAt  DateTime?
+  createdAt    DateTime  @default(now())
+
+  booking    Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  proposedBy User    @relation(fields: [proposedById], references: [id], onDelete: Cascade)
+
+  @@index([bookingId, status])
+  @@map("reschedule_requests")
 }

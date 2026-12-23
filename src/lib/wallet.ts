@@ -6,6 +6,8 @@ import { DISPUTE_WINDOW_MS, reportWindowClosesAt } from "./disputeReasons";
 import { createClassEvent, isGoogleConfigured } from "./googleCalendar";
 import { sendEmail, buildNoticeEmail } from "./email";
 import { promptTeacherForClassLink } from "./classLink";
+import { formatClassTime } from "./classTime";
+import { reportError } from "./errorAlerts";
 
 /**
  * Escrow model
@@ -274,7 +276,7 @@ async function raiseNoShowConflict(bookingId: string, teacherId: string, student
  * confirmed or reported:
  * - either side confirmed it happened (and nobody reported)  -> pay the teacher
  * - teacher reported the student absent, student stayed quiet -> student no-show
- * - nobody confirmed or reported                             -> both no-show
+ * - nobody confirmed or reported                             -> it happened: pay the teacher
  * - teacher reported absent but the student confirmed         -> admin review
  * A booking with an open dispute is left for an admin. Called whenever classes
  * or wallets are read, so balances stay right without a background job.
@@ -307,7 +309,9 @@ export async function settleDueBookings(who?: { teacherId: string } | { studentI
     try {
       if (b.teacherMarkedAbsent && b.studentConfirmed) {
         await raiseNoShowConflict(b.id, b.teacherId, b.studentId, title);
-      } else if (b.teacherConfirmed || b.studentConfirmed) {
+      } else if (!b.teacherMarkedAbsent) {
+        // Confirmed by either side, or nobody said anything: silence means the
+        // class went ahead (the student could have reported a problem in the window).
         const r = await releaseBookingEscrow(b.id);
         await prisma.booking.update({ where: { id: b.id }, data: { settlementOutcome: "COMPLETED" } });
         if (r.released) {
@@ -315,20 +319,16 @@ export async function settleDueBookings(who?: { teacherId: string } | { studentI
             { title: "Class complete", message: `"${title}" is complete and settled.` },
             { title: "Earnings released", message: `Your earnings for "${title}" have been released from escrow.` });
         }
-      } else if (b.teacherMarkedAbsent) {
+      } else {
+        // Teacher reported the student absent and the student didn't contest it.
         await settleNoShowBooking(b.id, "STUDENT_NO_SHOW");
         await notifyBoth(b.studentId, b.teacherId, b.id,
           { title: "Marked as a no-show", message: `You didn't join "${title}". A ${commissionPercent()}% absence fee was kept and the rest refunded to your wallet.` },
           { title: "Student didn't join", message: `The student didn't join "${title}", so this class wasn't paid.` });
-      } else {
-        await settleNoShowBooking(b.id, "BOTH_NO_SHOW");
-        await notifyBoth(b.studentId, b.teacherId, b.id,
-          { title: "Marked as a no-show", message: `Neither side joined "${title}". A ${commissionPercent()}% absence fee was kept and the rest refunded to your wallet.` },
-          { title: "Marked as a no-show", message: `Neither side joined "${title}". A ${commissionPercent()}% no-show penalty was applied.` });
       }
       settled += 1;
     } catch (err) {
-      console.error(`Couldn't settle booking ${b.id}:`, err);
+      await reportError("Settling a finished class", err, { bookingId: b.id });
     }
   }
   return settled;
@@ -903,9 +903,7 @@ export async function emailBookingConfirmation(bookingId: string, origin?: strin
     if (!b) return;
 
     const title = b.inquiry?.post?.title || b.inquiry?.post?.subject || "your class";
-    const when = b.timeSlot?.startTime
-      ? new Date(b.timeSlot.startTime).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })
-      : "the scheduled time";
+    const when = b.timeSlot?.startTime ? formatClassTime(new Date(b.timeSlot.startTime)) : "the scheduled time";
     const base = origin || "";
     const studentLinkLine = b.googleMeetLink
       ? " The class link is ready : use Join in My classes when it starts."

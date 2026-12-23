@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
+import { reportError } from "@/lib/errorAlerts";
 import prisma from "@/lib/prisma";
 import { getAdminSession } from "@/lib/adminAuth";
 import { completeTopUp, failTopUp } from "@/lib/wallet";
@@ -96,7 +97,7 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
 
     return NextResponse.json({ error: "Unknown action" }, { status: 400 });
   } catch (error) {
-    console.error("Error reviewing top-up:", error);
+    await reportError("Top-up review", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

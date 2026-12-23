@@ -200,12 +200,13 @@ describe("Timing and races", () => {
 
 describe("Sign-up", () => {
   it("can't create an admin", async () => {
+    const email = `signup-admin-${Date.now()}@test.local`;
     const res = await api("/api/auth/register", {
       method: "POST",
-      body: { email: `admin-${Date.now()}@test.local`, password: "Sup3r-secret-pass", firstName: "A", lastName: "B", role: "ADMIN" },
+      body: { email, password: "Sup3r-secret-pass", firstName: "A", lastName: "B", role: "ADMIN" },
     });
     expect(res.status).toBe(400);
-    expect(await prisma.user.count({ where: { role: "ADMIN" } })).toBe(0);
+    expect(await prisma.user.count({ where: { email } })).toBe(0);
   });
 
   it("rejects a bad email or a short password", async () => {

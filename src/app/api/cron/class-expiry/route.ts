@@ -1,5 +1,7 @@
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
+import { reportError } from "@/lib/errorAlerts";
+import { isAuthorizedCron } from "@/lib/cronAuth";
 import { remindExpiringClasses } from "@/lib/classExpiry";
 
 /**
@@ -11,11 +13,7 @@ import { remindExpiringClasses } from "@/lib/classExpiry";
  * reminders are sent once per class either way.
  */
 export async function GET(request: Request) {
-  const secret = process.env.CRON_SECRET;
-  const authorized = secret
-    ? request.headers.get("authorization") === `Bearer ${secret}`
-    : (request.headers.get("user-agent") || "").startsWith("vercel-cron");
-  if (!authorized) {
+  if (!isAuthorizedCron(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -23,7 +21,7 @@ export async function GET(request: Request) {
     const result = await remindExpiringClasses(new URL(request.url).origin);
     return NextResponse.json(result);
   } catch (error) {
-    console.error("Class expiry job failed:", error);
+    await reportError("Class expiry cron", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

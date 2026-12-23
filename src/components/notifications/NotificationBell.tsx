@@ -52,6 +52,9 @@ const NotificationBell = () => {
     TOPUP_SUBMITTED: "wallet",
     TOPUP_REVIEWED: "wallet",
     VERIFICATION_STATUS: "overview",
+    CLASS_REMINDER: "classes",
+    MESSAGE_RECEIVED: "classes",
+    RESCHEDULE_REQUEST: "classes",
   };
   // A cancellation drops the reader straight on the Cancelled list.
   const NOTIF_VIEW: Record<string, string> = {

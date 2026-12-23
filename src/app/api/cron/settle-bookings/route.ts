@@ -1,5 +1,7 @@
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
+import { reportError } from "@/lib/errorAlerts";
+import { isAuthorizedCron } from "@/lib/cronAuth";
 import { settleFinishedBookings } from "@/lib/bookings";
 
 /**
@@ -12,11 +14,7 @@ import { settleFinishedBookings } from "@/lib/bookings";
  * Vercel's cron runner (identified by its user-agent).
  */
 export async function GET(request: Request) {
-  const secret = process.env.CRON_SECRET;
-  const authorized = secret
-    ? request.headers.get("authorization") === `Bearer ${secret}`
-    : (request.headers.get("user-agent") || "").startsWith("vercel-cron");
-  if (!authorized) {
+  if (!isAuthorizedCron(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -24,7 +22,7 @@ export async function GET(request: Request) {
     await settleFinishedBookings(); // no `who` => every user's finished/due bookings
     return NextResponse.json({ ok: true });
   } catch (error) {
-    console.error("Settlement cron failed:", error);
+    await reportError("Settlement cron", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

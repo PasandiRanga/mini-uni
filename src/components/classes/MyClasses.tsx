@@ -12,7 +12,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Calendar, Clock, Video, User, CheckCircle, XCircle, ChevronRight, RefreshCw, Loader2, Star, Flag, MessageSquareReply, UserX, Wallet, Link2 } from 'lucide-react';
+import { Calendar, Clock, Video, User, CheckCircle, XCircle, ChevronRight, RefreshCw, Loader2, Star, Flag, MessageSquareReply, UserX, Wallet, Link2, MessageSquare, CalendarClock } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { formatMoney } from '@/lib/currency';
@@ -44,6 +44,15 @@ interface Booking {
   teacherNoShowNote?: string | null; // teacher's note when reporting a no-show
   teacherNoShowEvidence?: string[]; // evidence the teacher uploaded for a no-show
   settlementOutcome?: string | null; // COMPLETED | STUDENT_NO_SHOW | TEACHER_NO_SHOW | BOTH_NO_SHOW
+  classType?: string; // INDIVIDUAL | GROUP
+  unreadMessages?: number; // messages from the other side not read yet
+  pendingReschedule?: {
+    id: string;
+    proposedById: string;
+    newStartTime: string;
+    newEndTime: string;
+    note?: string | null;
+  } | null;
 }
 
 type ViewId = 'upcoming' | 'completed' | 'cancelled';
@@ -288,9 +297,75 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
 
   const [decidingId, setDecidingId] = useState<string | null>(null);
   const [toDecline, setToDecline] = useState<Booking | null>(null);
+  const [toMove, setToMove] = useState<Booking | null>(null);
+  const [moveDate, setMoveDate] = useState('');
+  const [moveTime, setMoveTime] = useState('');
+  const [moveNote, setMoveNote] = useState('');
+  const [moving, setMoving] = useState(false);
+  const [answeringId, setAnsweringId] = useState<string | null>(null);
+
+  const openMoveDialog = (b: Booking) => {
+    const start = b.timeSlot?.startTime ? new Date(b.timeSlot.startTime) : new Date();
+    setMoveDate(format(start, 'yyyy-MM-dd'));
+    setMoveTime(format(start, 'HH:mm'));
+    setMoveNote('');
+    setToMove(b);
+  };
+
+  const handleProposeMove = async () => {
+    if (!toMove || !moveDate || !moveTime) return;
+    // The picker is in the viewer's local time; send an exact instant.
+    const start = new Date(`${moveDate}T${moveTime}`);
+    if (Number.isNaN(start.getTime())) return;
+    setMoving(true);
+    try {
+      const res = await fetch(`/api/bookings/${toMove.id}/reschedule`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ startTime: start.toISOString(), note: moveNote.trim() || undefined }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || "Couldn't send the request");
+      toast({ title: 'Request sent', description: `We'll let you know when ${isStudent ? 'the teacher' : 'the student'} answers.` });
+      setToMove(null);
+      fetchBookings();
+    } catch (err: any) {
+      toast({ title: "Couldn't send the request", description: err?.message, variant: 'destructive' });
+    } finally {
+      setMoving(false);
+    }
+  };
+
+  const handleAnswerMove = async (requestId: string, action: 'accept' | 'decline' | 'withdraw') => {
+    setAnsweringId(requestId);
+    try {
+      const res = await fetch(`/api/reschedule/${requestId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || "Couldn't update the request");
+      toast({
+        title: action === 'accept' ? 'Class moved' : action === 'decline' ? 'Kept the original time' : 'Request withdrawn',
+        description: action === 'accept' ? 'Both of you have been notified of the new time.' : undefined,
+      });
+      fetchBookings();
+    } catch (err: any) {
+      toast({ title: "Couldn't update the request", description: err?.message, variant: 'destructive' });
+      fetchBookings();
+    } finally {
+      setAnsweringId(null);
+    }
+  };
+
   const [toLink, setToLink] = useState<Booking | null>(null);
   const [linkValue, setLinkValue] = useState('');
   const [savingLink, setSavingLink] = useState(false);
+
+  const markMessagesRead = useCallback((id: string) => {
+    setBookings((prev) => prev.map((x) => (x.id === id && x.unreadMessages ? { ...x, unreadMessages: 0 } : x)));
+  }, []);
 
   const openLinkDialog = (b: Booking) => {
     setLinkValue(b.googleMeetLink || '');
@@ -407,7 +482,19 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
         (isStudent && ['CONFIRMED', 'PAYMENT_COMPLETED', 'PENDING_PAYMENT', 'PENDING_CONFIRMATION'].includes(status))
         || (!isStudent && ['CONFIRMED', 'PAYMENT_COMPLETED', 'PENDING_PAYMENT'].includes(status))
       );
-    const hasActions = canJoin || canSetLink || canCancel || canRate || canConfirm || canMarkAbsent || canReport || canAnswer || canDecide || canPay;
+    // Notes to the other side: any class that's past the request stage and not cancelled.
+    // (The server keeps messaging open until a week after the class ends.)
+    const canMessage = !preview && !isPendingConfirm && status !== 'CANCELLED'
+      && (!end || end.getTime() + 7 * 24 * 60 * 60 * 1000 > Date.now());
+    const unread = b.unreadMessages || 0;
+    const move = b.pendingReschedule || null;
+    const iProposedMove = !!move && move.proposedById === user?.id;
+    // One-to-one, paid classes can be moved until an hour before they start.
+    const canMove = !preview && !move
+      && (b.classType || 'INDIVIDUAL') === 'INDIVIDUAL'
+      && ['CONFIRMED', 'PAYMENT_COMPLETED'].includes(status)
+      && !!cancellationCutoff && cancellationCutoff.getTime() > Date.now();
+    const hasActions = canJoin || canSetLink || canMessage || canMove || canCancel || canRate || canConfirm || canMarkAbsent || canReport || canAnswer || canDecide || canPay;
 
     return (
       <div key={b.id} className="rounded-2xl border border-border/70 bg-background/40 p-4 transition-colors hover:bg-muted/40">
@@ -491,6 +578,21 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
                 </Button>
               )
             )}
+            {canMessage && (
+              <Button size="sm" variant="ghost" className="h-8 text-muted-foreground" onClick={() => setToView(b)}>
+                <MessageSquare className="h-3.5 w-3.5" /> Message
+                {unread > 0 && (
+                  <span className="ml-0.5 rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground" aria-label={`${unread} unread`}>
+                    {unread}
+                  </span>
+                )}
+              </Button>
+            )}
+            {canMove && (
+              <Button size="sm" variant="ghost" className="h-8 text-muted-foreground" onClick={() => openMoveDialog(b)}>
+                <CalendarClock className="h-3.5 w-3.5" /> Move class
+              </Button>
+            )}
             {canCancel && (
               <Button
                 size="sm"
@@ -550,6 +652,33 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
             )}
           </div>
         )}
+        {!preview && move && (
+          <div className="mt-3 rounded-xl border border-primary/25 bg-primary/5 p-3 text-xs">
+            <p className="text-foreground">
+              {iProposedMove
+                ? <>You asked to move this class to <span className="font-medium">{format(new Date(move.newStartTime), 'EEE, MMM d · h:mm a')}</span>. Waiting for {isStudent ? 'the teacher' : 'the student'} to answer.</>
+                : <>{otherName || (isStudent ? 'The teacher' : 'The student')} asked to move this class to <span className="font-medium">{format(new Date(move.newStartTime), 'EEE, MMM d · h:mm a')}</span>.</>}
+            </p>
+            {move.note && <p className="mt-1 whitespace-pre-line text-muted-foreground">“{move.note}”</p>}
+            <div className="mt-2 flex flex-wrap gap-2">
+              {iProposedMove ? (
+                <Button size="sm" variant="ghost" className="h-7 text-muted-foreground" disabled={answeringId === move.id} onClick={() => handleAnswerMove(move.id, 'withdraw')}>
+                  Withdraw request
+                </Button>
+              ) : (
+                <>
+                  <Button size="sm" variant="hero" className="h-7" disabled={answeringId === move.id} onClick={() => handleAnswerMove(move.id, 'accept')}>
+                    {answeringId === move.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle className="h-3.5 w-3.5" />}
+                    Accept new time
+                  </Button>
+                  <Button size="sm" variant="ghost" className="h-7 text-muted-foreground" disabled={answeringId === move.id} onClick={() => handleAnswerMove(move.id, 'decline')}>
+                    Keep current time
+                  </Button>
+                </>
+              )}
+            </div>
+          </div>
+        )}
         {!preview && missingLink && (
           <p className="mt-2 text-xs text-muted-foreground">
             {isStudent
@@ -584,9 +713,9 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
                 : 'You confirmed this class went ahead — nothing more to do. You’re paid when the report window closes, unless a problem is reported.'
               : isStudent
                 ? (b.teacherMarkedAbsent
-                    ? 'Your teacher marked you as not attending. If that is wrong, confirm the class or report a problem to contest within 12 hours.'
-                    : 'Confirm if the class went ahead, or report a problem if the teacher did not show. You have up to 12 hours after the class.')
-                : 'Confirm if the class went ahead, or mark the student as a no-show if they did not join. You have 12 hours.'}
+                    ? 'Your teacher marked you as not attending. If that is wrong, confirm the class or report a problem to contest within 24 hours.'
+                    : 'Confirm if the class went ahead, or report a problem if the teacher did not show. You have up to 24 hours after the class.')
+                : 'Confirm if the class went ahead, or mark the student as a no-show if they did not join. You have 24 hours.'}
           </p>
         )}
         {b.dispute && !preview && <DisputeSummary dispute={b.dispute} viewer={isStudent ? 'student' : 'teacher'} />}
@@ -695,7 +824,50 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
         booking={toView}
         viewer={isStudent ? 'student' : 'teacher'}
         onOpenChange={(o) => { if (!o) setToView(null); }}
+        onMessagesRead={markMessagesRead}
       />
+
+      <AlertDialog open={!!toMove} onOpenChange={(o) => { if (!o && !moving) setToMove(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Move this class</AlertDialogTitle>
+            <AlertDialogDescription>
+              Pick a new start time. The class keeps its length, and {isStudent ? 'the teacher' : 'the student'} has to accept the change. Nothing is charged either way.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); handleProposeMove(); }}>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <label htmlFor="move-date" className="text-sm font-medium">Date</label>
+                <Input id="move-date" type="date" value={moveDate} min={format(new Date(), 'yyyy-MM-dd')} onChange={(e) => setMoveDate(e.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor="move-time" className="text-sm font-medium">Start time</label>
+                <Input id="move-time" type="time" value={moveTime} onChange={(e) => setMoveTime(e.target.value)} />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="move-note" className="text-sm font-medium">Note (optional)</label>
+              <textarea
+                id="move-note"
+                value={moveNote}
+                onChange={(e) => setMoveNote(e.target.value)}
+                placeholder="Why you'd like to move it"
+                rows={2}
+                maxLength={500}
+                className="w-full resize-none rounded-xl border border-border/70 bg-background px-3 py-2 text-sm focus:border-primary focus:outline-none"
+              />
+            </div>
+          </form>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={moving}>Back</AlertDialogCancel>
+            <AlertDialogAction onClick={(e) => { e.preventDefault(); handleProposeMove(); }} disabled={moving || !moveDate || !moveTime}>
+              {moving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Send request
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={!!toLink} onOpenChange={(o) => { if (!o && !savingLink) { setToLink(null); setLinkValue(''); } }}>
         <AlertDialogContent>

@@ -85,23 +85,69 @@ export async function setClassLink(bookingId: string, teacherId: string, rawLink
 
 /**
  * After a class is confirmed: if it still has no link (Google not connected or
- * not configured), remind the teacher to add one. Best-effort, never throws.
+ * not configured), use the teacher's default class link when they have one,
+ * otherwise remind them to add a link. Best-effort, never throws.
  */
 export async function promptTeacherForClassLink(bookingId: string) {
   try {
     const b = await prisma.booking.findUnique({
       where: { id: bookingId },
-      select: { teacherId: true, googleMeetLink: true },
+      select: { teacherId: true, googleMeetLink: true, teacher: { select: { teacherProfile: { select: { defaultClassLink: true } } } } },
     });
     if (!b || b.googleMeetLink) return;
+
+    const fallback = b.teacher?.teacherProfile?.defaultClassLink;
+    if (fallback) {
+      await setClassLink(bookingId, b.teacherId, fallback);
+      return;
+    }
+
     await createNotification({
       userId: b.teacherId,
       type: "MEETING_LINK_CREATED",
       title: "Add a class link",
-      message: "A new class has no meeting link yet. Open My classes and add your Zoom, Meet or Teams link so the student can join.",
+      message: "A new class has no meeting link yet. Open My classes and add your Zoom, Meet or Teams link so the student can join. Tip: save a default class link in Settings and it's added for you.",
       metadata: { bookingId },
     });
   } catch (err) {
     console.error("Failed to prompt teacher for class link:", err);
   }
+}
+
+/**
+ * Saves (or clears, with an empty value) a teacher's default class link, then
+ * adds it to their paid, upcoming classes that still have no link. Throws
+ * INVALID_LINK or NOT_TEACHER.
+ */
+export async function setDefaultClassLink(teacherId: string, rawLink: unknown) {
+  const clearing = rawLink == null || (typeof rawLink === "string" && rawLink.trim() === "");
+  const link = clearing ? null : normalizeClassLink(rawLink);
+  if (!clearing && !link) throw new Error("INVALID_LINK");
+
+  const profile = await prisma.teacherProfile.findUnique({ where: { userId: teacherId }, select: { id: true } });
+  if (!profile) throw new Error("NOT_TEACHER");
+  await prisma.teacherProfile.update({ where: { id: profile.id }, data: { defaultClassLink: link } });
+
+  let applied = 0;
+  if (link) {
+    const missing = await prisma.booking.findMany({
+      where: {
+        teacherId,
+        googleMeetLink: null,
+        status: { in: [...LINKABLE_STATUSES] },
+        timeSlot: { endTime: { gt: new Date() } },
+      },
+      select: { id: true },
+      take: 100,
+    });
+    for (const m of missing) {
+      try {
+        await setClassLink(m.id, teacherId, link);
+        applied += 1;
+      } catch (err) {
+        console.error(`Couldn't apply default link to booking ${m.id}:`, err);
+      }
+    }
+  }
+  return { defaultClassLink: link, applied };
 }

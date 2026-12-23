@@ -108,13 +108,23 @@ describe("Settling finished classes when the report window closes", () => {
     expect((await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).settlementOutcome).toBe("COMPLETED");
   });
 
-  it("treats silence from both sides as a both-no-show", async () => {
-    const { teacher, booking } = await paidFinishedClass({});
+  it("treats silence from both sides as the class having happened", async () => {
+    const { student, teacher, booking } = await paidFinishedClass({});
 
     await settleDueBookings({ teacherId: teacher.id });
 
-    expect((await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).settlementOutcome).toBe("BOTH_NO_SHOW");
-    expect((await walletOf(teacher.id)).released).toBe(-100);
+    expect((await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).settlementOutcome).toBe("COMPLETED");
+    expect(await walletOf(teacher.id)).toMatchObject({ pending: 0, released: 900 });
+    expect((await walletOf(student.id)).released).toBe(4000); // no refund
+  });
+
+  it("still settles an uncontested teacher no-show report as a student no-show", async () => {
+    const { teacher, booking } = await paidFinishedClass({ teacherMarkedAbsent: true });
+
+    await settleDueBookings({ teacherId: teacher.id });
+
+    expect((await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).settlementOutcome).toBe("STUDENT_NO_SHOW");
+    expect((await walletOf(teacher.id)).released).toBe(0);
   });
 
   it("sends a teacher-says-absent / student-says-it-happened conflict to an admin", async () => {

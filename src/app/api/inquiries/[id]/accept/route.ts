@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
+import { reportError } from "@/lib/errorAlerts";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { getSessionFromRequest } from "@/lib/auth";
@@ -116,7 +117,7 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
 
         return NextResponse.json({ bookingId: booking.id });
     } catch (error: any) {
-        console.error("Error accepting request offer:", error);
+        await reportError("Accepting a request offer", error);
         return NextResponse.json({ error: error.message || "Couldn't accept the offer" }, { status: 400 });
     }
 }

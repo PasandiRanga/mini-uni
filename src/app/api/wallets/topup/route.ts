@@ -1,5 +1,6 @@
 export const dynamic = 'force-dynamic';
 import { NextResponse } from "next/server";
+import { reportError } from "@/lib/errorAlerts";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { getSessionFromRequest } from "@/lib/auth";
@@ -72,7 +73,7 @@ export async function POST(request: Request) {
         if (error?.code === "P2000" || error?.message?.includes("413")) {
             return NextResponse.json({ error: "That image is too large. Try a smaller photo." }, { status: 400 });
         }
-        console.error("Error starting wallet top-up:", error);
+        await reportError("Wallet top-up request", error);
         return NextResponse.json({ error: error.message || "Failed to start top-up" }, { status: 400 });
     }
 }
