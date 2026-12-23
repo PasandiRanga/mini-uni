@@ -12,7 +12,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Calendar, Clock, Video, User, CheckCircle, XCircle, ChevronRight, RefreshCw, Loader2, Star, Flag, MessageSquareReply, UserX, Wallet } from 'lucide-react';
+import { Calendar, Clock, Video, User, CheckCircle, XCircle, ChevronRight, RefreshCw, Loader2, Star, Flag, MessageSquareReply, UserX, Wallet, Link2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { formatMoney } from '@/lib/currency';
@@ -22,6 +22,7 @@ import { Stars } from '@/components/reviews/StarRating';
 import RateClassDialog, { type Review } from '@/components/reviews/RateClassDialog';
 import { DisputeResponseDialog, DisputeSummary, ReportProblemDialog, ReportNoShowDialog, type BookingDispute } from '@/components/disputes/DisputeDialogs';
 import BookingDetailsDialog from '@/components/classes/BookingDetailsDialog';
+import { Input } from '@/components/ui/input';
 
 interface Booking {
   id: string;
@@ -287,6 +288,39 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
 
   const [decidingId, setDecidingId] = useState<string | null>(null);
   const [toDecline, setToDecline] = useState<Booking | null>(null);
+  const [toLink, setToLink] = useState<Booking | null>(null);
+  const [linkValue, setLinkValue] = useState('');
+  const [savingLink, setSavingLink] = useState(false);
+
+  const openLinkDialog = (b: Booking) => {
+    setLinkValue(b.googleMeetLink || '');
+    setToLink(b);
+  };
+
+  const handleSaveLink = async () => {
+    if (!toLink) return;
+    const link = linkValue.trim();
+    if (!link) return;
+    setSavingLink(true);
+    try {
+      const res = await fetch(`/api/bookings/${toLink.id}/link`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ link }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || "Couldn't save the class link");
+      const id = toLink.id;
+      setBookings((prev) => prev.map((x) => (x.id === id ? { ...x, googleMeetLink: data.googleMeetLink } : x)));
+      toast({ title: 'Class link saved', description: 'Your student can now join from My classes.' });
+      setToLink(null);
+      setLinkValue('');
+    } catch (err: any) {
+      toast({ title: "Couldn't save the link", description: err?.message, variant: 'destructive' });
+    } finally {
+      setSavingLink(false);
+    }
+  };
   const [declineReason, setDeclineReason] = useState('');
 
   const handleDecision = async (b: Booking, action: 'accept' | 'decline', reason?: string) => {
@@ -337,6 +371,9 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
     const title = b.inquiry?.post?.title || b.inquiry?.post?.subject || 'Class';
     const initials = (otherName || 'U').split(' ').map((n) => n.charAt(0)).slice(0, 2).join('');
     const isFuture = start ? start > new Date() : false;
+    const end = b.timeSlot?.endTime ? new Date(b.timeSlot.endTime) : null;
+    // Still joinable until the class ends, not just until it starts.
+    const notEnded = end ? end > new Date() : isFuture;
     const canRate = isStudent && !preview && (b.status || '').toUpperCase() === 'COMPLETED';
     const canReport = isStudent && !preview && b.canReport;
     const canConfirm = !preview && b.canConfirm && (b.status || '').toUpperCase() !== 'DISPUTED';
@@ -353,8 +390,12 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
     const canPay = !preview && isStudent && isAwaitingPayment && isFuture;
     // Join only an active, paid class — never a cancelled, completed or
     // disputed one, even if it still carries its Meet link and future time.
-    const canJoin = isFuture && !!b.googleMeetLink
-      && ['CONFIRMED', 'PAYMENT_COMPLETED', 'IN_PROGRESS'].includes(status);
+    const isActivePaid = ['CONFIRMED', 'PAYMENT_COMPLETED', 'IN_PROGRESS'].includes(status);
+    const canJoin = notEnded && !!b.googleMeetLink && isActivePaid;
+    // The teacher adds their own link (Zoom, Meet, Teams…) when there's none,
+    // e.g. Google Calendar isn't connected, or replaces the one there is.
+    const canSetLink = !isStudent && !preview && notEnded && isActivePaid;
+    const missingLink = notEnded && isActivePaid && !b.googleMeetLink;
     const cancellationCutoff = start ? new Date(start.getTime() - 60 * 60 * 1000) : null;
     const canCancel = isFuture
       && !!cancellationCutoff
@@ -366,7 +407,7 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
         (isStudent && ['CONFIRMED', 'PAYMENT_COMPLETED', 'PENDING_PAYMENT', 'PENDING_CONFIRMATION'].includes(status))
         || (!isStudent && ['CONFIRMED', 'PAYMENT_COMPLETED', 'PENDING_PAYMENT'].includes(status))
       );
-    const hasActions = canJoin || canCancel || canRate || canConfirm || canMarkAbsent || canReport || canAnswer || canDecide || canPay;
+    const hasActions = canJoin || canSetLink || canCancel || canRate || canConfirm || canMarkAbsent || canReport || canAnswer || canDecide || canPay;
 
     return (
       <div key={b.id} className="rounded-2xl border border-border/70 bg-background/40 p-4 transition-colors hover:bg-muted/40">
@@ -439,6 +480,17 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
                 <Video className="h-3.5 w-3.5" /> Join
               </Button>
             )}
+            {canSetLink && (
+              b.googleMeetLink ? (
+                <Button size="sm" variant="ghost" className="h-8 text-muted-foreground" onClick={() => openLinkDialog(b)}>
+                  <Link2 className="h-3.5 w-3.5" /> Edit link
+                </Button>
+              ) : (
+                <Button size="sm" variant="hero" className="h-8" onClick={() => openLinkDialog(b)}>
+                  <Link2 className="h-3.5 w-3.5" /> Add class link
+                </Button>
+              )
+            )}
             {canCancel && (
               <Button
                 size="sm"
@@ -497,6 +549,13 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
               </Button>
             )}
           </div>
+        )}
+        {!preview && missingLink && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            {isStudent
+              ? 'Your teacher hasn’t added the class link yet. You’ll get a notification, and a Join button appears here, as soon as they do.'
+              : 'This class has no meeting link yet. Add your Zoom, Google Meet or Teams link so the student can join.'}
+          </p>
         )}
         {!preview && isPendingConfirm && (
           <p className="mt-2 text-xs text-muted-foreground">
@@ -637,6 +696,44 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
         viewer={isStudent ? 'student' : 'teacher'}
         onOpenChange={(o) => { if (!o) setToView(null); }}
       />
+
+      <AlertDialog open={!!toLink} onOpenChange={(o) => { if (!o && !savingLink) { setToLink(null); setLinkValue(''); } }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{toLink?.googleMeetLink ? 'Change the class link' : 'Add a class link'}</AlertDialogTitle>
+            <AlertDialogDescription>
+              Paste the meeting link for this class (Zoom, Google Meet, Microsoft Teams or similar). Your student is notified and joins from My classes.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <form
+            onSubmit={(e) => { e.preventDefault(); handleSaveLink(); }}
+            className="space-y-1.5"
+          >
+            <label htmlFor="class-link" className="text-sm font-medium">Meeting link</label>
+            <Input
+              id="class-link"
+              type="text"
+              inputMode="url"
+              autoComplete="off"
+              value={linkValue}
+              onChange={(e) => setLinkValue(e.target.value)}
+              placeholder="https://zoom.us/j/123456789"
+              maxLength={500}
+              autoFocus
+            />
+          </form>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={savingLink}>Back</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => { e.preventDefault(); handleSaveLink(); }}
+              disabled={savingLink || !linkValue.trim()}
+            >
+              {savingLink && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Save link
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={!!toDecline} onOpenChange={(o) => { if (!o && decidingId !== toDecline?.id) { setToDecline(null); setDeclineReason(''); } }}>
         <AlertDialogContent>

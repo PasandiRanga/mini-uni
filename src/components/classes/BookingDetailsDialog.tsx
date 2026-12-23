@@ -116,6 +116,11 @@ const BookingDetailsDialog: React.FC<{
               <Video className="h-4 w-4" /> Meeting link
             </a>
           )}
+          {!booking.googleMeetLink && ["CONFIRMED", "PAYMENT_COMPLETED", "IN_PROGRESS"].includes(status) && (
+            <Row icon={Video}>
+              {viewer === "student" ? "Your teacher hasn’t added the class link yet" : "No class link yet : add one from My classes"}
+            </Row>
+          )}
         </div>
 
         {viewer === "student" && booking.review && (

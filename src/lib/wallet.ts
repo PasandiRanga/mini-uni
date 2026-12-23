@@ -5,6 +5,7 @@ import { splitCommission, commissionPercent } from "./commission";
 import { DISPUTE_WINDOW_MS, reportWindowClosesAt } from "./disputeReasons";
 import { createClassEvent, isGoogleConfigured } from "./googleCalendar";
 import { sendEmail, buildNoticeEmail } from "./email";
+import { promptTeacherForClassLink } from "./classLink";
 
 /**
  * Escrow model
@@ -874,6 +875,8 @@ export async function payBookingFromWallet(
 
   // Put the class on the teacher's Google calendar with a Meet link, if connected.
   await createMeetLinkForBooking(booking.id);
+  // No Meet link (Google not connected)? Ask the teacher to add their own.
+  await promptTeacherForClassLink(booking.id);
 
   // Email both sides that the class is booked. Best-effort.
   await emailBookingConfirmation(booking.id, origin);
@@ -904,7 +907,12 @@ export async function emailBookingConfirmation(bookingId: string, origin?: strin
       ? new Date(b.timeSlot.startTime).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })
       : "the scheduled time";
     const base = origin || "";
-    const meetLine = b.googleMeetLink ? " A Google Meet link has been added to your calendar." : "";
+    const studentLinkLine = b.googleMeetLink
+      ? " The class link is ready : use Join in My classes when it starts."
+      : " Your teacher will add the class link before it starts.";
+    const teacherLinkLine = b.googleMeetLink
+      ? " A Google Meet link has been added to your calendar."
+      : " Add your meeting link (Zoom, Meet, Teams…) in My classes so the student can join.";
 
     if (b.student?.email && b.student.notifyEmail !== false) {
       await sendEmail({
@@ -912,7 +920,7 @@ export async function emailBookingConfirmation(bookingId: string, origin?: strin
         ...buildNoticeEmail({
           subject: "Your class is booked",
           heading: "Class confirmed",
-          body: `Your booking for "${title}" on ${when} is confirmed and paid from your wallet.${meetLine}`,
+          body: `Your booking for "${title}" on ${when} is confirmed and paid from your wallet.${studentLinkLine}`,
           link: `${base}/student/dashboard?tab=classes`,
           cta: "View your classes",
         }),
@@ -925,7 +933,7 @@ export async function emailBookingConfirmation(bookingId: string, origin?: strin
         ...buildNoticeEmail({
           subject: "New booking confirmed",
           heading: "New booking",
-          body: `A student booked and paid for "${title}" on ${when}. It's confirmed on your schedule.${meetLine}`,
+          body: `A student booked and paid for "${title}" on ${when}. It's confirmed on your schedule.${teacherLinkLine}`,
           link: `${base}/teacher/dashboard?tab=classes`,
           cta: "View your schedule",
         }),
