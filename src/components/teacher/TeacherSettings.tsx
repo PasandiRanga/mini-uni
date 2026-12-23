@@ -13,7 +13,8 @@ import IdentityVerificationForm from "@/components/teacher/IdentityVerificationF
 import AcademicBackgroundForm from "@/components/teacher/AcademicBackgroundForm";
 import { CurrencySettings } from "@/components/settings/CurrencySettings";
 import { PasswordSettings } from "@/components/settings/PasswordSettings";
-import { Loader2, Check, UserCog, Lock, Bell, Landmark, Coins, ShieldCheck, GraduationCap, Sparkles, CalendarCheck, Video } from "lucide-react";
+import { DeleteAccountSettings } from "@/components/settings/DeleteAccountSettings";
+import { Loader2, Check, UserCog, Lock, Bell, Landmark, Coins, ShieldCheck, GraduationCap, Sparkles, CalendarCheck, Video, Link2, Trash2 } from "lucide-react";
 
 const Section = ({
   icon: Icon,
@@ -183,6 +184,80 @@ const BankDetailsForm = () => {
   );
 };
 
+const DefaultClassLinkSettings = () => {
+  const { toast } = useToast();
+  const [value, setValue] = useState("");
+  const [saved, setSaved] = useState("");
+  const [loaded, setLoaded] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/teachers/class-link")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        const link = d?.defaultClassLink || "";
+        setValue(link);
+        setSaved(link);
+      })
+      .finally(() => setLoaded(true));
+  }, []);
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const res = await fetch("/api/teachers/class-link", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ link: value.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || "Couldn't save your class link");
+      const link = data.defaultClassLink || "";
+      setValue(link);
+      setSaved(link);
+      toast({
+        title: link ? "Default class link saved" : "Default class link removed",
+        description: data.applied
+          ? `Also added to ${data.applied} upcoming class${data.applied === 1 ? "" : "es"} that had no link.`
+          : link
+            ? "New classes without a Google Meet link will use it."
+            : undefined,
+      });
+    } catch (err: any) {
+      toast({ title: "Couldn't save", description: err?.message, variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form onSubmit={save} className="space-y-3">
+      <div className="space-y-1.5">
+        <Label htmlFor="default-class-link">Meeting link</Label>
+        <Input
+          id="default-class-link"
+          type="text"
+          inputMode="url"
+          autoComplete="off"
+          placeholder="https://zoom.us/j/123456789"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          maxLength={500}
+          disabled={!loaded}
+        />
+        <p className="text-xs text-muted-foreground">
+          Your usual Zoom, Google Meet or Teams room. It&apos;s added to every booked class that doesn&apos;t get a Meet link from Google Calendar, so you don&apos;t have to paste it each time. Leave empty to add links class by class.
+        </p>
+      </div>
+      <Button type="submit" size="sm" disabled={!loaded || saving || value.trim() === saved}>
+        {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+        Save link
+      </Button>
+    </form>
+  );
+};
+
 const GoogleCalendarSettings = () => {
   const { toast } = useToast();
   const [state, setState] = useState<{ configured: boolean; connected: boolean; email: string | null } | null>(null);
@@ -311,6 +386,9 @@ const TeacherSettings = () => {
         <Section icon={CalendarCheck} title="Google Calendar & Meet" description="Auto-add booked classes to your calendar with a Meet link.">
           <GoogleCalendarSettings />
         </Section>
+        <Section icon={Link2} title="Default class link" description="Added to booked classes that have no Meet link.">
+          <DefaultClassLinkSettings />
+        </Section>
       </div>
 
       {/* Payouts */}
@@ -318,6 +396,14 @@ const TeacherSettings = () => {
         <GroupHeading>Payouts</GroupHeading>
         <Section icon={Landmark} title="Bank details" description="Used for withdrawing your earnings.">
           <BankDetailsForm />
+        </Section>
+      </div>
+
+      {/* Danger zone */}
+      <div className="space-y-4">
+        <GroupHeading>Delete account</GroupHeading>
+        <Section icon={Trash2} title="Delete account" description="Erase your personal details and close your account.">
+          <DeleteAccountSettings />
         </Section>
       </div>
     </div>

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { expireStaleReschedules } from "@/lib/reschedule";
 import prisma from "@/lib/prisma";
 import { requireSelfOrAdmin } from "@/lib/adminAuth";
 import { inAfterClassWindow, settleFinishedBookings } from "@/lib/bookings";
@@ -16,6 +17,7 @@ export async function GET(request: Request, props: { params: Promise<{ teacherId
         // Fill Meet links for classes booked before this teacher connected Google.
         await backfillMeetLinks({ teacherId });
 
+        await expireStaleReschedules();
         const bookings = await prisma.booking.findMany({
             where: { teacherId },
             include: {
@@ -26,17 +28,25 @@ export async function GET(request: Request, props: { params: Promise<{ teacherId
                 dispute: { select: { reason: true, details: true, evidenceUrls: true, status: true, teacherResponse: true, teacherResponseEvidence: true, resolutionNote: true, createdAt: true } },
                 // Only to tell whether the teacher has been paid yet.
                 walletTransactions: { where: { type: "RELEASE" }, select: { id: true } },
+                rescheduleRequests: {
+                    where: { status: "PENDING" },
+                    select: { id: true, proposedById: true, newStartTime: true, newEndTime: true, note: true, createdAt: true },
+                    take: 1,
+                },
+                _count: { select: { messages: { where: { senderId: { not: teacherId }, readAt: null } } } },
             },
             orderBy: { createdAt: "desc" },
             take: 50,
         });
 
         return NextResponse.json(
-            bookings.map(({ walletTransactions, ...b }) => {
+            bookings.map(({ walletTransactions, rescheduleRequests, _count, ...b }) => {
                 // Window is open: paid class ended, not reported, settled or paid out, and still in time.
                 const open = inAfterClassWindow(b, walletTransactions.length > 0);
                 return {
                     ...b,
+                    unreadMessages: _count.messages,
+                    pendingReschedule: rescheduleRequests[0] ?? null,
                     canConfirm: open && !b.teacherConfirmed,
                     // The teacher can report the student didn't show, unless they've confirmed it happened.
                     canMarkAbsent: open && !b.teacherConfirmed && !b.teacherMarkedAbsent,

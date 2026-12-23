@@ -10,6 +10,7 @@ import ExploreContent from "@/components/explore/ExploreContent";
 import EmailVerificationBanner from "@/components/auth/EmailVerificationBanner";
 import { CurrencySettings } from "@/components/settings/CurrencySettings";
 import { PasswordSettings } from "@/components/settings/PasswordSettings";
+import { DeleteAccountSettings } from "@/components/settings/DeleteAccountSettings";
 import { formatMoneyCompact } from "@/lib/currency";
 import ScheduleCalendar from "@/components/calendar/ScheduleCalendar";
 import MiniCalendar from "@/components/calendar/MiniCalendar";
@@ -97,6 +98,12 @@ const DashboardContent = () => {
           <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">Currency</p>
           <div className="rounded-2xl border border-border/70 bg-card p-6">
             <CurrencySettings />
+          </div>
+        </section>
+        <section className="space-y-3">
+          <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">Delete account</p>
+          <div className="rounded-2xl border border-border/70 bg-card p-6">
+            <DeleteAccountSettings />
           </div>
         </section>
       </div>

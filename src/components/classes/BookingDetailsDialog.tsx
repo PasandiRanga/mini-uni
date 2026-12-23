@@ -6,6 +6,7 @@ import { formatMoney } from "@/lib/currency";
 import { slotDurationLabel } from "@/components/post/postCardBits";
 import { Stars } from "@/components/reviews/StarRating";
 import { DisputeSummary, evidenceIcon, type BookingDispute } from "@/components/disputes/DisputeDialogs";
+import ClassMessages from "@/components/classes/ClassMessages";
 
 export type DetailsBooking = {
   id: string;
@@ -65,7 +66,11 @@ const BookingDetailsDialog: React.FC<{
   booking: DetailsBooking | null;
   viewer: "student" | "teacher";
   onOpenChange: (open: boolean) => void;
-}> = ({ booking, viewer, onOpenChange }) => {
+  /** Called once the thread is opened, so the card can clear its unread count. */
+  onMessagesRead?: (bookingId: string) => void;
+}> = ({ booking, viewer, onOpenChange, onMessagesRead }) => {
+  const bookingId = booking?.id;
+  const handleRead = React.useCallback(() => { if (bookingId) onMessagesRead?.(bookingId); }, [bookingId, onMessagesRead]);
   if (!booking) return null;
 
   const start = booking.timeSlot?.startTime ? new Date(booking.timeSlot.startTime) : null;
@@ -83,7 +88,7 @@ const BookingDetailsDialog: React.FC<{
 
   return (
     <Dialog open={!!booking} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-h-[90vh] max-w-md overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="pr-6">{title}</DialogTitle>
           <DialogDescription>{booking.inquiry?.post?.subject || "Class details"}</DialogDescription>
@@ -115,6 +120,11 @@ const BookingDetailsDialog: React.FC<{
             >
               <Video className="h-4 w-4" /> Meeting link
             </a>
+          )}
+          {!booking.googleMeetLink && ["CONFIRMED", "PAYMENT_COMPLETED", "IN_PROGRESS"].includes(status) && (
+            <Row icon={Video}>
+              {viewer === "student" ? "Your teacher hasn’t added the class link yet" : "No class link yet : add one from My classes"}
+            </Row>
           )}
         </div>
 
@@ -150,6 +160,11 @@ const BookingDetailsDialog: React.FC<{
         )}
 
         {booking.dispute && <DisputeSummary dispute={booking.dispute} viewer={viewer} />}
+
+        {/* Waiting on the teacher to accept: nothing to discuss on the class itself yet. */}
+        {status !== "PENDING_CONFIRMATION" && (
+          <ClassMessages bookingId={booking.id} otherName={other.split(" ")[0]} onRead={handleRead} />
+        )}
       </DialogContent>
     </Dialog>
   );

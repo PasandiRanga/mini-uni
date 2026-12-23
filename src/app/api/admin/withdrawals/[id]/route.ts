@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
+import { reportError } from "@/lib/errorAlerts";
 import { getAdminSession } from "@/lib/adminAuth";
 import { markWithdrawalProcessing, markWithdrawalPaid, rejectWithdrawal } from "@/lib/wallet";
 
@@ -45,7 +46,7 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
         { status: 400 }
       );
     }
-    console.error("Error processing withdrawal:", error);
+    await reportError("Withdrawal processing", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

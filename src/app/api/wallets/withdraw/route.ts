@@ -1,5 +1,6 @@
 export const dynamic = 'force-dynamic';
 import { NextResponse } from "next/server";
+import { reportError } from "@/lib/errorAlerts";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { getSessionFromRequest } from "@/lib/auth";
@@ -61,7 +62,7 @@ export async function POST(request: Request) {
         if (error?.message === "INSUFFICIENT_FUNDS") {
             return NextResponse.json({ error: "Not enough available balance" }, { status: 400 });
         }
-        console.error("Error requesting withdrawal:", error);
+        await reportError("Withdrawal request", error);
         return NextResponse.json({ error: error.message || "Failed to request withdrawal" }, { status: 400 });
     }
 }

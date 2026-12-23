@@ -41,6 +41,8 @@ import {
   Flag,
   Banknote,
   BarChart3,
+  Users,
+  Search,
 } from "lucide-react";
 import { DISPUTE_REASONS, DISPUTE_WINDOW_HOURS, type DisputeReason } from "@/lib/disputeReasons";
 import { fetchJson } from "@/lib/fetchJson";
@@ -142,7 +144,7 @@ const AdminDashboard = () => {
   };
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-background">
+    <div className="relative min-h-screen overflow-clip bg-background">
       <div className="pointer-events-none absolute -right-48 -top-48 h-[38rem] w-[38rem] rounded-full bg-primary/[0.07] blur-3xl" />
       <div className="pointer-events-none absolute -bottom-48 -left-48 h-[32rem] w-[32rem] rounded-full bg-accent/[0.05] blur-3xl" />
       {/* Top bar */}
@@ -188,6 +190,9 @@ const AdminDashboard = () => {
               <ShieldCheck className="h-4 w-4" /> Teacher verification
               <CountBadge n={counts.teachers} />
             </TabsTrigger>
+            <TabsTrigger value="students" className="gap-2">
+              <Users className="h-4 w-4" /> Students
+            </TabsTrigger>
             <TabsTrigger value="topups" className="gap-2">
               <Banknote className="h-4 w-4" /> Top-ups
               <CountBadge n={counts.topups} />
@@ -207,6 +212,9 @@ const AdminDashboard = () => {
           </TabsContent>
           <TabsContent value="teachers">
             <TeacherReview toast={toast} onChanged={refreshCounts} />
+          </TabsContent>
+          <TabsContent value="students">
+            <StudentAdmin toast={toast} />
           </TabsContent>
           <TabsContent value="topups">
             <TopUpReview toast={toast} onChanged={refreshCounts} />
@@ -427,6 +435,184 @@ const TeacherReview = ({ toast, onChanged }: { toast: any; onChanged: () => void
           toast={toast}
         />
       )}
+    </div>
+  );
+};
+
+/* -------------------------------------------------------------------------- *
+ * Students — find, suspend and reinstate
+ * -------------------------------------------------------------------------- */
+
+const STUDENT_FILTERS = ["active", "suspended"] as const;
+
+const StudentAdmin = ({ toast }: { toast: any }) => {
+  const [status, setStatus] = useState<(typeof STUDENT_FILTERS)[number]>("active");
+  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState("");
+  const [items, setItems] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [toSuspend, setToSuspend] = useState<any | null>(null);
+  const [reason, setReason] = useState("");
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setLoadError(false);
+    try {
+      const params = new URLSearchParams({ status });
+      if (search) params.set("q", search);
+      const res = await fetch(`/api/admin/students?${params}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      setItems(data.items || []);
+    } catch {
+      setItems([]);
+      setLoadError(true);
+    } finally {
+      setLoading(false);
+    }
+  }, [status, search]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const suspend = async () => {
+    if (!toSuspend || !reason.trim()) return;
+    setBusyId(toSuspend.id);
+    try {
+      const res = await fetch(`/api/admin/students/${toSuspend.id}/suspend`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: reason.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || "Couldn't suspend");
+      toast({
+        title: "Student suspended",
+        description: data.cancelled ? `${data.cancelled} upcoming class${data.cancelled === 1 ? " was" : "es were"} cancelled and refunded.` : "They've been signed out.",
+      });
+      setToSuspend(null);
+      setReason("");
+      load();
+    } catch (err: any) {
+      toast({ title: "Couldn't suspend", description: err?.message, variant: "destructive" });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const reinstate = async (s: any) => {
+    setBusyId(s.id);
+    try {
+      const res = await fetch(`/api/admin/students/${s.id}/reinstate`, { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || "Couldn't reinstate");
+      toast({ title: "Student reinstated", description: `${s.name} can sign in again.` });
+      load();
+    } catch (err: any) {
+      toast({ title: "Couldn't reinstate", description: err?.message, variant: "destructive" });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2">
+          {STUDENT_FILTERS.map((f) => (
+            <button
+              key={f}
+              onClick={() => setStatus(f)}
+              className={`rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors ${
+                status === f
+                  ? "border-primary bg-primary/[0.08] text-primary"
+                  : "border-border/70 text-muted-foreground hover:bg-muted/60"
+              }`}
+            >
+              {f.charAt(0).toUpperCase() + f.slice(1)}
+            </button>
+          ))}
+        </div>
+        <form
+          className="flex items-center gap-2"
+          onSubmit={(e) => { e.preventDefault(); setSearch(query.trim()); }}
+        >
+          <label htmlFor="student-search" className="sr-only">Search students</label>
+          <Input
+            id="student-search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Name or email"
+            className="h-9 w-56"
+          />
+          <Button type="submit" variant="outline" size="sm" className="gap-2">
+            <Search className="h-4 w-4" /> Search
+          </Button>
+        </form>
+      </div>
+
+      {loading ? (
+        <Loading />
+      ) : loadError ? (
+        <LoadFailed onRetry={load} />
+      ) : items.length === 0 ? (
+        <Empty icon={Users} title={search ? "No students match that search" : `No ${status} students`} />
+      ) : (
+        <div className="grid gap-3">
+          {items.map((s) => (
+            <div key={s.id} className="flex flex-wrap items-center gap-4 rounded-2xl border border-border/70 bg-card/80 p-4 shadow-card">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full gradient-hero text-sm font-semibold text-primary-foreground">
+                {(s.name || s.email || "?").charAt(0).toUpperCase()}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium">{s.name}</p>
+                <p className="truncate text-sm text-muted-foreground">{s.email}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Joined {fmtDate(s.createdAt)} · {s.bookings} booking{s.bookings === 1 ? "" : "s"} · {s.reports} report{s.reports === 1 ? "" : "s"} · Wallet {formatMoney(s.balance, s.currency)}
+                </p>
+                {!s.isActive && s.suspensionReason && (
+                  <p className="mt-1 text-xs text-destructive">Suspended: {s.suspensionReason}</p>
+                )}
+              </div>
+              {s.isActive ? (
+                <Button variant="outline" size="sm" className="gap-2 text-destructive hover:text-destructive" onClick={() => { setReason(""); setToSuspend(s); }}>
+                  <Ban className="h-4 w-4" /> Suspend
+                </Button>
+              ) : (
+                <Button variant="outline" size="sm" className="gap-2" disabled={busyId === s.id} onClick={() => reinstate(s)}>
+                  {busyId === s.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />} Reinstate
+                </Button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      <Dialog open={!!toSuspend} onOpenChange={(o) => { if (!o && !busyId) setToSuspend(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Suspend {toSuspend?.name}?</DialogTitle>
+            <DialogDescription>
+              They&apos;re signed out and can&apos;t sign in. Their upcoming classes are cancelled and refunded in full to their wallet. They&apos;re emailed the reason. You can reinstate them later.
+            </DialogDescription>
+          </DialogHeader>
+          <label htmlFor="suspend-reason" className="text-sm font-medium">Reason</label>
+          <Textarea
+            id="suspend-reason"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="e.g. Repeated abusive messages to teachers"
+            rows={3}
+          />
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setToSuspend(null)} disabled={!!busyId}>Back</Button>
+            <Button variant="destructive" onClick={suspend} disabled={!reason.trim() || !!busyId} className="gap-2">
+              {busyId && <Loader2 className="h-4 w-4 animate-spin" />} Suspend student
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

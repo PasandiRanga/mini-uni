@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
+import { reportError } from "@/lib/errorAlerts";
 import prisma from "@/lib/prisma";
 import { getSessionFromRequest } from "@/lib/auth";
 import { SeatError, bookableClassTypes, claimSeat, feeFor, seatErrorMessage } from "@/lib/seats";
@@ -156,7 +157,7 @@ export async function POST(request: Request) {
     if (error instanceof SeatError) {
       return NextResponse.json({ error: seatErrorMessage(error.message) }, { status: 409 });
     }
-    console.error("Error creating direct booking:", error);
+    await reportError("Booking a class", error);
     return NextResponse.json({ error: error.message || "Failed to book" }, { status: 400 });
   }
 }

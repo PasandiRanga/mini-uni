@@ -36,18 +36,26 @@ export const SESSION_COOKIE_OPTIONS = {
  * The stamp is cached briefly per user so this isn't a query on every request.
  */
 const CHANGED_AT_TTL_MS = 60_000;
-const changedAtCache = new Map<string, { at: number | null; fetched: number }>();
+type AccountState = { changedAt: number | null; active: boolean };
+const changedAtCache = new Map<string, { state: AccountState; fetched: number }>();
 
-async function passwordChangedAt(userId: string): Promise<number | null> {
+async function accountState(userId: string): Promise<AccountState> {
     const hit = changedAtCache.get(userId);
-    if (hit && Date.now() - hit.fetched < CHANGED_AT_TTL_MS) return hit.at;
-    const u = await prisma.user.findUnique({ where: { id: userId }, select: { passwordChangedAt: true } });
-    const at = u?.passwordChangedAt?.getTime() ?? null;
-    changedAtCache.set(userId, { at, fetched: Date.now() });
-    return at;
+    if (hit && Date.now() - hit.fetched < CHANGED_AT_TTL_MS) return hit.state;
+    const u = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { passwordChangedAt: true, isActive: true, deletedAt: true },
+    });
+    const state: AccountState = {
+        changedAt: u?.passwordChangedAt?.getTime() ?? null,
+        // A suspended, deleted or missing account loses its sessions too.
+        active: !!u && u.isActive && !u.deletedAt,
+    };
+    changedAtCache.set(userId, { state, fetched: Date.now() });
+    return state;
 }
 
-/** Call after changing a password so this server instance stops trusting older tokens at once. */
+/** Call after changing a password, suspending or deleting an account, so this server instance stops trusting older tokens at once. */
 export function forgetPasswordChange(userId: string) {
     changedAtCache.delete(userId);
 }
@@ -55,11 +63,12 @@ export function forgetPasswordChange(userId: string) {
 async function isRevoked(payload: any): Promise<boolean> {
     if (!payload?.sub || typeof payload.iat !== "number") return false;
     try {
-        const changedAt = await passwordChangedAt(String(payload.sub));
+        const { changedAt, active } = await accountState(String(payload.sub));
+        if (!active) return true;
         // iat is in whole seconds; a token from the same second as the change still counts.
         return changedAt != null && payload.iat < Math.floor(changedAt / 1000);
     } catch (err) {
-        // e.g. the passwordChangedAt column hasn't been added yet: never lock everyone out over it.
+        // e.g. a column hasn't been added yet: never lock everyone out over it.
         console.error("Session revocation check failed; allowing the session:", err);
         return false;
     }

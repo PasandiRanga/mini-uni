@@ -1,5 +1,6 @@
 export const dynamic = 'force-dynamic';
 import { NextResponse } from "next/server";
+import { reportError } from "@/lib/errorAlerts";
 import prisma from "@/lib/prisma";
 import { getSessionFromRequest } from "@/lib/auth";
 import { createNotification } from "@/lib/notifications";
@@ -86,7 +87,7 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
                 { status: 400 }
             );
         }
-        console.error("Error cancelling booking:", error);
+        await reportError("Cancelling a class", error);
         return NextResponse.json({ error: error.message || "Failed to cancel booking" }, { status: 400 });
     }
 }

@@ -450,6 +450,14 @@ const StudentWallet: React.FC = () => {
                       <p className="mt-0.5 text-xs text-muted-foreground">
                         {formatDistanceToNow(new Date(t.createdAt), { addSuffix: true })}
                         {t.status !== "COMPLETED" && ` · ${t.status.toLowerCase()}`}
+                        {t.status === "COMPLETED" && (
+                          <>
+                            {" · "}
+                            <a href={`/receipts/${t.id}`} target="_blank" rel="noopener noreferrer" className="text-primary underline-offset-2 hover:underline">
+                              Receipt
+                            </a>
+                          </>
+                        )}
                       </p>
                     </div>
                     <p className={`shrink-0 font-semibold ${outgoing ? "text-muted-foreground" : "text-foreground"}`}>

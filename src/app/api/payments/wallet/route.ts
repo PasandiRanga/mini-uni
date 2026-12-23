@@ -1,5 +1,6 @@
 export const dynamic = 'force-dynamic';
 import { NextResponse } from "next/server";
+import { reportError } from "@/lib/errorAlerts";
 import { getSessionFromRequest } from "@/lib/auth";
 import { payBookingFromWallet } from "@/lib/wallet";
 
@@ -36,7 +37,7 @@ export async function POST(request: Request) {
         const mapped = known[error?.message];
         if (mapped) return NextResponse.json({ error: mapped.error }, { status: mapped.status });
 
-        console.error("Error paying from wallet:", error);
+        await reportError("Wallet payment", error);
         return NextResponse.json({ error: error.message || "Payment failed" }, { status: 400 });
     }
 }
