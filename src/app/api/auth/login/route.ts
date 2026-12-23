@@ -2,6 +2,12 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import prisma from "@/lib/prisma";
 import { encrypt } from "@/lib/auth";
+import { clientIp, hit, isLimited, reset } from "@/lib/rateLimit";
+
+// Wrong passwords allowed per account, and per IP address, in each window.
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const MAX_FAILS_PER_ACCOUNT = 5;
+const MAX_FAILS_PER_IP = 30;
 
 export async function POST(request: Request) {
     try {
@@ -14,9 +20,21 @@ export async function POST(request: Request) {
             );
         }
 
-        // Find user
-        const user = await prisma.user.findUnique({
-            where: { email },
+        const accountKey = `login:acct:${String(email).trim().toLowerCase()}`;
+        const ipKey = `login:ip:${clientIp(request)}`;
+        const acct = isLimited(accountKey, MAX_FAILS_PER_ACCOUNT);
+        const ip = isLimited(ipKey, MAX_FAILS_PER_IP);
+        if (acct.limited || ip.limited) {
+            const retryAfter = Math.max(acct.retryAfterSec, ip.retryAfterSec);
+            return NextResponse.json(
+                { error: `Too many wrong attempts. Try again in ${Math.ceil(retryAfter / 60)} minutes, or reset your password.`, code: "TOO_MANY_ATTEMPTS", retryAfter },
+                { status: 429, headers: { "Retry-After": String(retryAfter) } }
+            );
+        }
+
+        // Case-insensitive, like password reset: "Nimal@x.com" and "nimal@x.com" are one account.
+        const user = await prisma.user.findFirst({
+            where: { email: { equals: String(email).trim(), mode: "insensitive" } },
         });
 
         // Distinct codes so the login page can point unregistered emails to
@@ -46,11 +64,15 @@ export async function POST(request: Request) {
         const isPasswordValid = await bcrypt.compare(password, user.password);
 
         if (!isPasswordValid) {
+            hit(accountKey, LOGIN_WINDOW_MS);
+            hit(ipKey, LOGIN_WINDOW_MS);
             return NextResponse.json(
                 { error: "Incorrect password.", code: "WRONG_PASSWORD" },
                 { status: 401 }
             );
         }
+
+        reset(accountKey);
 
         // Generate JWT token
         const token = await encrypt({

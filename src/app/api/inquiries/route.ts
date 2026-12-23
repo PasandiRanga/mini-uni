@@ -46,7 +46,7 @@ export async function POST(request: Request) {
 
         const sender = await prisma.user.findUnique({
             where: { id: senderId },
-            select: { firstName: true, lastName: true, role: true, teacherProfile: { select: { verificationStatus: true } } },
+            select: { firstName: true, lastName: true, role: true, currency: true, teacherProfile: { select: { verificationStatus: true } } },
         });
         if (!sender) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -78,6 +78,15 @@ export async function POST(request: Request) {
                         { status: 403 }
                     );
                 }
+            }
+            // The offer's rate is a plain number that the student pays as-is and the
+            // teacher is paid as-is, so both must use the request's currency.
+            const requestCurrency = post.currency || "LKR";
+            if ((sender.currency || "LKR") !== requestCurrency) {
+                return NextResponse.json(
+                    { error: `This request is in ${requestCurrency}, but your account uses ${sender.currency || "LKR"}, so you can't send an offer on it.`, code: "CURRENCY_MISMATCH" },
+                    { status: 400 }
+                );
             }
             // One live response per teacher per request; a declined or cancelled one can be replaced.
             const existing = await prisma.inquiry.findFirst({

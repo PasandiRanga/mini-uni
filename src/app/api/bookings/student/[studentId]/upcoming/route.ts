@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireSelfOrAdmin } from "@/lib/adminAuth";
-import { settleFinishedBookings } from "@/lib/bookings";
+import { inAfterClassWindow, settleFinishedBookings } from "@/lib/bookings";
 import { backfillMeetLinks } from "@/lib/wallet";
 import { withinDisputeWindow } from "@/lib/disputeReasons";
 
@@ -30,6 +30,7 @@ export async function GET(request: Request, props: { params: Promise<{ studentId
             include: {
                 teacher: { select: { id: true, firstName: true, lastName: true } },
                 timeSlot: { select: { startTime: true, endTime: true } },
+                payment: { select: { status: true } },
                 inquiry: { include: { post: { select: { title: true, subject: true } } } },
                 review: { select: { rating: true, comment: true } },
                 dispute: { select: { reason: true, details: true, evidenceUrls: true, status: true, teacherResponse: true, teacherResponseEvidence: true, resolutionNote: true, createdAt: true } },
@@ -48,15 +49,10 @@ export async function GET(request: Request, props: { params: Promise<{ studentId
                     !b.dispute &&
                     REPORTABLE.includes(b.status) &&
                     walletTransactions.length === 0 &&
-                    withinDisputeWindow(b.timeSlot.startTime, b.timeSlot.endTime),
+                    withinDisputeWindow(b.timeSlot.startTime, b.timeSlot.endTime, Date.now(), b.completedAt),
                 // The student can confirm a class that has ended, isn't disputed or
                 // cancelled, hasn't paid out yet, and that they haven't confirmed.
-                canConfirm:
-                    !b.dispute &&
-                    b.status !== "CANCELLED" &&
-                    walletTransactions.length === 0 &&
-                    b.timeSlot.endTime.getTime() <= Date.now() &&
-                    !b.studentConfirmed,
+                canConfirm: inAfterClassWindow(b, walletTransactions.length > 0) && !b.studentConfirmed,
             }))
         );
     } catch (error) {

@@ -272,13 +272,15 @@ const TeacherWallet: React.FC<TeacherWalletProps> = ({ onOpenSettings }) => {
           <div className="flex-1">
             <p className="mb-1 text-xs font-semibold uppercase tracking-[0.18em] text-background/50">Available to withdraw</p>
             <p className="mb-7 font-serif text-4xl italic sm:text-5xl">{formatMoney(wallet?.releasedBalance, currency)}</p>
-            <div className="grid grid-cols-2 gap-6 sm:max-w-sm sm:gap-10">
+            {/* Each amount stays on one line; when both don't fit side by side the
+                second drops below, instead of the two running into each other. */}
+            <div className="flex flex-wrap gap-x-10 gap-y-4">
               <div>
-                <p className="font-serif text-2xl italic sm:text-3xl">{formatMoney(wallet?.pendingBalance, currency)}</p>
+                <p className="whitespace-nowrap font-serif text-2xl italic tabular-nums sm:text-3xl">{formatMoney(wallet?.pendingBalance, currency)}</p>
                 <p className="mt-1 text-xs uppercase tracking-[0.14em] text-background/60">On hold</p>
               </div>
               <div>
-                <p className="font-serif text-2xl italic sm:text-3xl">{formatMoney(wallet?.totalEarnings, currency)}</p>
+                <p className="whitespace-nowrap font-serif text-2xl italic tabular-nums sm:text-3xl">{formatMoney(wallet?.totalEarnings, currency)}</p>
                 <p className="mt-1 text-xs uppercase tracking-[0.14em] text-background/60">All time</p>
               </div>
             </div>

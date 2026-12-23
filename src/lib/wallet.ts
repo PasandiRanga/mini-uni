@@ -2,7 +2,7 @@ import { Prisma, WithdrawalStatus } from "@prisma/client";
 import prisma from "./prisma";
 import { createNotification } from "./notifications";
 import { splitCommission, commissionPercent } from "./commission";
-import { DISPUTE_WINDOW_MS } from "./disputeReasons";
+import { DISPUTE_WINDOW_MS, reportWindowClosesAt } from "./disputeReasons";
 import { createClassEvent, isGoogleConfigured } from "./googleCalendar";
 import { sendEmail, buildNoticeEmail } from "./email";
 
@@ -145,8 +145,8 @@ export async function releaseBookingEscrow(bookingId: string) {
   }
 }
 
-/** When a class's money clears to the teacher, given when it ends. */
-export const escrowReleasesAt = (endTime: Date) => new Date(endTime.getTime() + DISPUTE_WINDOW_MS);
+/** When a class's money clears to the teacher: when its report window closes. */
+export const escrowReleasesAt = (endTime: Date, completedAt?: Date | null) => reportWindowClosesAt(endTime, completedAt);
 
 export type NoShowOutcome = "STUDENT_NO_SHOW" | "TEACHER_NO_SHOW" | "BOTH_NO_SHOW";
 
@@ -287,6 +287,10 @@ export async function settleDueBookings(who?: { teacherId: string } | { studentI
       settlementOutcome: null,
       dispute: { is: null },
       timeSlot: { endTime: { lte: windowAgo } },
+      // The window also runs from when the class was marked complete (when both
+      // sides are prompted), so a class completed late by the daily run still
+      // gets its full window before it's settled.
+      OR: [{ completedAt: null }, { completedAt: { lte: windowAgo } }],
       walletTransactions: { some: { type: "DEPOSIT", status: "COMPLETED" }, none: { type: "RELEASE" } },
     },
     select: {
@@ -344,6 +348,7 @@ export async function getPendingHolds(userId: string) {
       id: true,
       fee: true,
       status: true,
+      completedAt: true,
       timeSlot: { select: { startTime: true, endTime: true } },
       student: { select: { firstName: true, lastName: true } },
       inquiry: { select: { post: { select: { title: true, subject: true } } } },
@@ -358,7 +363,7 @@ export async function getPendingHolds(userId: string) {
     netAmount: splitCommission(h.fee).net,
     // A reported class waits for an admin, so it has no release date.
     underReview: h.status === "DISPUTED",
-    releasesAt: h.status === "DISPUTED" || !h.timeSlot ? null : escrowReleasesAt(h.timeSlot.endTime),
+    releasesAt: h.status === "DISPUTED" || !h.timeSlot ? null : escrowReleasesAt(h.timeSlot.endTime, h.completedAt),
     startTime: h.timeSlot?.startTime ?? null,
     title: h.inquiry?.post?.title || h.inquiry?.post?.subject || "Class",
     studentName: `${h.student?.firstName ?? ""} ${h.student?.lastName ?? ""}`.trim(),
@@ -762,21 +767,36 @@ export async function payBookingFromWallet(
   // CONFIRMED with a Meet link.
   const booking = await prisma.booking.findUnique({
     where: { id: bookingId },
-    include: { payment: true },
+    include: {
+      payment: true,
+      timeSlot: { select: { startTime: true } },
+      inquiry: { select: { post: { select: { currency: true } } } },
+    },
   });
 
   if (!booking) throw new Error("BOOKING_NOT_FOUND");
   if (booking.studentId !== userId) throw new Error("FORBIDDEN");
   if (booking.status === "CANCELLED") throw new Error("BOOKING_CANCELLED");
   if (booking.payment?.status === "COMPLETED") throw new Error("ALREADY_PAID");
+  // Only a request the teacher has accepted can be paid for: paying confirms
+  // the class, so paying earlier would skip the teacher's decision.
+  if (booking.status !== "PENDING_PAYMENT") throw new Error("NOT_AWAITING_PAYMENT");
+  // A class that has started can't be paid for (it's about to be cancelled as unpaid).
+  if (booking.timeSlot.startTime.getTime() <= Date.now()) throw new Error("CLASS_STARTED");
 
   const amount = new Prisma.Decimal(booking.fee);
+  // A non-positive fee would credit the student instead of charging them.
+  if (!amount.isFinite() || amount.lte(0)) throw new Error("INVALID_FEE");
   const wallet = await getWalletForUser(userId);
   const student = await prisma.user.findUnique({
     where: { id: userId },
     select: { currency: true },
   });
   const currency = student?.currency || "LKR";
+  // The fee is a plain number in the class's currency and balances aren't
+  // converted, so the wallet can only pay for classes in its own currency.
+  const classCurrency = booking.inquiry?.post?.currency || "LKR";
+  if (classCurrency !== currency) throw new Error("CURRENCY_MISMATCH");
 
   try {
     await prisma.$transaction(async (tx) => {
@@ -817,10 +837,14 @@ export async function payBookingFromWallet(
         },
       });
 
-      await tx.booking.update({
-        where: { id: booking.id },
+      // Only a booking still waiting for payment is confirmed. If it was
+      // cancelled (or changed) after we read it, this throws and the whole
+      // payment rolls back, so nobody is charged for a cancelled class.
+      const confirmed = await tx.booking.updateMany({
+        where: { id: booking.id, status: "PENDING_PAYMENT" },
         data: { status: "CONFIRMED" },
       });
+      if (confirmed.count === 0) throw new Error("NOT_AWAITING_PAYMENT");
     });
   } catch (err) {
     // Someone already paid this booking from the wallet : treat it as done

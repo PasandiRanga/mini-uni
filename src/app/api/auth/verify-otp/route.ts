@@ -3,6 +3,10 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import prisma from "@/lib/prisma";
 import { getSessionFromRequest } from "@/lib/auth";
+import { hit, reset } from "@/lib/rateLimit";
+
+/** Wrong guesses allowed on one code before it's thrown away. */
+const MAX_WRONG_CODES = 5;
 
 export async function POST(request: Request) {
   try {
@@ -37,8 +41,17 @@ export async function POST(request: Request) {
 
     const matches = await bcrypt.compare(code.trim(), user.emailOtp);
     if (!matches) {
+      // After a few wrong guesses the code is wiped in the database, so it can't
+      // be brute-forced (only 1,000,000 possibilities) : a new one must be sent.
+      const key = `otp:${user.id}`;
+      if (hit(key, 10 * 60 * 1000) >= MAX_WRONG_CODES) {
+        reset(key);
+        await prisma.user.update({ where: { id: user.id }, data: { emailOtp: null, emailOtpExpiry: null } });
+        return NextResponse.json({ error: "Too many wrong codes. Please request a new one.", code: "TOO_MANY_ATTEMPTS" }, { status: 429 });
+      }
       return NextResponse.json({ error: "Incorrect code" }, { status: 400 });
     }
+    reset(`otp:${user.id}`);
 
     await prisma.user.update({
       where: { id: user.id },

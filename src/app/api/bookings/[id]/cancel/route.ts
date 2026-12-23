@@ -74,6 +74,12 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
                 { status: 400 }
             );
         }
+        if (error?.message === "BOOKING_CHANGED") {
+            return NextResponse.json(
+                { error: "This class changed a moment ago (it may have just been paid for or cancelled). Refresh and try again.", code: "BOOKING_CHANGED" },
+                { status: 409 }
+            );
+        }
         if (error?.message === "ESCROW_RELEASED") {
             return NextResponse.json(
                 { error: "This class is already settled and can no longer be cancelled" },

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getSessionFromRequest } from "@/lib/auth";
 import { createNotification } from "@/lib/notifications";
-import { DISPUTE_WINDOW_HOURS, DISPUTE_WINDOW_MS } from "@/lib/disputeReasons";
+import { DISPUTE_WINDOW_HOURS, reportWindowClosesAt } from "@/lib/disputeReasons";
 
 /** The teacher reports that the student didn't join the class. */
 export async function POST(request: Request, props: { params: Promise<{ id: string }> }) {
@@ -46,7 +46,7 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
         if (end > Date.now()) {
             return NextResponse.json({ error: "The class hasn't ended yet" }, { status: 400 });
         }
-        if (Date.now() > end + DISPUTE_WINDOW_MS) {
+        if (Date.now() > reportWindowClosesAt(booking.timeSlot.endTime, booking.completedAt).getTime()) {
             return NextResponse.json({ error: "The reporting window has closed" }, { status: 400 });
         }
 

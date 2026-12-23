@@ -3,7 +3,7 @@ import prisma from "@/lib/prisma";
 import { payBookingFromWallet, settleNoShowBooking, settleDueBookings, type NoShowOutcome } from "@/lib/wallet";
 import { claimSeat, SeatError } from "@/lib/seats";
 import { DISPUTE_WINDOW_HOURS } from "@/lib/disputeReasons";
-import { createUnpaidBooking, createUser, fundWallet, walletOf } from "./helpers";
+import { createUnpaidBooking, createUser, fundWallet, moveSlotToPast, walletOf } from "./helpers";
 
 /**
  * The money rules, run against a real Postgres. Fee 1000, platform cut 10% (= 100).
@@ -91,9 +91,10 @@ describe("No-show settlement", () => {
 
 describe("Settling finished classes when the report window closes", () => {
   async function paidFinishedClass(flags: { studentConfirmed?: boolean; teacherMarkedAbsent?: boolean }) {
-    const setup = await createUnpaidBooking({ fee: 1000, endsHoursAgo: DISPUTE_WINDOW_HOURS + 1 });
+    const setup = await createUnpaidBooking({ fee: 1000 });
     await fundWallet(setup.student.id, 5000);
     await payBookingFromWallet(setup.student.id, setup.booking.id);
+    await moveSlotToPast(setup.slot.id, DISPUTE_WINDOW_HOURS + 1);
     await prisma.booking.update({ where: { id: setup.booking.id }, data: { status: "COMPLETED", ...flags } });
     return setup;
   }
@@ -128,14 +129,27 @@ describe("Settling finished classes when the report window closes", () => {
   });
 
   it("leaves classes alone while the report window is still open", async () => {
-    const setup = await createUnpaidBooking({ fee: 1000, endsHoursAgo: 1 });
+    const setup = await createUnpaidBooking({ fee: 1000 });
     await fundWallet(setup.student.id, 5000);
     await payBookingFromWallet(setup.student.id, setup.booking.id);
+    await moveSlotToPast(setup.slot.id, 1);
     await prisma.booking.update({ where: { id: setup.booking.id }, data: { status: "COMPLETED", studentConfirmed: true } });
 
     await settleDueBookings({ teacherId: setup.teacher.id });
 
     expect(await walletOf(setup.teacher.id)).toMatchObject({ pending: 1000, released: 0 });
+  });
+
+  it("gives a class marked complete late its full window before settling it", async () => {
+    // Ended long ago, but only just completed (e.g. by the daily run), so both
+    // sides have only now been asked whether it happened.
+    const { teacher, booking } = await paidFinishedClass({});
+    await prisma.booking.update({ where: { id: booking.id }, data: { completedAt: new Date() } });
+
+    await settleDueBookings({ teacherId: teacher.id });
+
+    expect((await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).settlementOutcome).toBeNull();
+    expect(await walletOf(teacher.id)).toMatchObject({ pending: 1000, released: 0 });
   });
 });
 

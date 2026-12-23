@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireSelfOrAdmin } from "@/lib/adminAuth";
-import { settleFinishedBookings } from "@/lib/bookings";
+import { inAfterClassWindow, settleFinishedBookings } from "@/lib/bookings";
 import { backfillMeetLinks } from "@/lib/wallet";
 
 export async function GET(request: Request, props: { params: Promise<{ teacherId: string }> }) {
@@ -21,6 +21,7 @@ export async function GET(request: Request, props: { params: Promise<{ teacherId
             include: {
                 student: { select: { id: true, firstName: true, lastName: true } },
                 timeSlot: { select: { startTime: true, endTime: true } },
+                payment: { select: { status: true } },
                 inquiry: { include: { post: { select: { title: true, subject: true } } } },
                 dispute: { select: { reason: true, details: true, evidenceUrls: true, status: true, teacherResponse: true, teacherResponseEvidence: true, resolutionNote: true, createdAt: true } },
                 // Only to tell whether the teacher has been paid yet.
@@ -32,12 +33,8 @@ export async function GET(request: Request, props: { params: Promise<{ teacherId
 
         return NextResponse.json(
             bookings.map(({ walletTransactions, ...b }) => {
-                // Window is open: class ended, not disputed/cancelled, not paid out.
-                const open =
-                    !b.dispute &&
-                    b.status !== "CANCELLED" &&
-                    walletTransactions.length === 0 &&
-                    b.timeSlot.endTime.getTime() <= Date.now();
+                // Window is open: paid class ended, not reported, settled or paid out, and still in time.
+                const open = inAfterClassWindow(b, walletTransactions.length > 0);
                 return {
                     ...b,
                     canConfirm: open && !b.teacherConfirmed,

@@ -20,7 +20,7 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
     try {
         const booking = await prisma.booking.findUnique({
             where: { id: params.id },
-            select: { id: true, studentId: true, teacherId: true, status: true, review: { select: { id: true } } },
+            select: { id: true, studentId: true, teacherId: true, status: true, payment: { select: { status: true } }, review: { select: { id: true } } },
         });
         if (!booking) {
             return NextResponse.json({ error: "Booking not found" }, { status: 404 });
@@ -28,7 +28,8 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
         if (booking.studentId !== session.sub) {
             return NextResponse.json({ error: "Only the student who took this class can rate it" }, { status: 403 });
         }
-        if (booking.status !== "COMPLETED") {
+        // Only a paid class that went ahead can be rated (no reviews for requests that never ran).
+        if (booking.status !== "COMPLETED" || booking.payment?.status !== "COMPLETED") {
             return NextResponse.json({ error: "You can rate a class once it's completed" }, { status: 400 });
         }
 

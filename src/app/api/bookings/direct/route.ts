@@ -33,7 +33,7 @@ export async function POST(request: Request) {
 
     const user = await prisma.user.findUnique({
       where: { id: session.sub },
-      select: { id: true, emailVerified: true },
+      select: { id: true, emailVerified: true, currency: true },
     });
     if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 });
 
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
 
     const post = await prisma.post.findUnique({
       where: { id: postId },
-      include: { timeSlots: true, user: { select: { teacherProfile: { select: { verificationStatus: true } } } } },
+      include: { timeSlots: true, user: { select: { currency: true, teacherProfile: { select: { verificationStatus: true } } } } },
     });
     if (
       !post ||
@@ -56,6 +56,19 @@ export async function POST(request: Request) {
     }
     if (post.userId === user.id) {
       return NextResponse.json({ error: "You can't book your own class" }, { status: 400 });
+    }
+    // Fees aren't converted between currencies, so a class can only be booked
+    // from an account in the same currency (the wallet pays the fee as-is).
+    const classCurrency = post.currency || "LKR";
+    // The teacher is paid the fee as-is too, so their account must match as well.
+    if (classCurrency !== (post.user.currency || "LKR")) {
+      return NextResponse.json({ error: "This class is not available for booking" }, { status: 400 });
+    }
+    if (classCurrency !== (user.currency || "LKR")) {
+      return NextResponse.json(
+        { error: `This class is priced in ${classCurrency}, but your account uses ${user.currency || "LKR"}.`, code: "CURRENCY_MISMATCH" },
+        { status: 400 }
+      );
     }
 
     // One live request/booking per post: a student who's already requested or
@@ -91,6 +104,11 @@ export async function POST(request: Request) {
     if (new Date(slot.startTime).getTime() <= Date.now()) {
       return NextResponse.json({ error: "That time slot has already started" }, { status: 400 });
     }
+    // Older posts were saved without a price check; never book one priced at zero or less.
+    const fee = feeFor(post, classType);
+    if (!fee.isFinite() || fee.lte(0)) {
+      return NextResponse.json({ error: "This class has no valid price yet, so it can't be booked" }, { status: 400 });
+    }
 
     const booking = await prisma.$transaction(async (tx) => {
       // Locks the slot, so a concurrent booking can't take the same seat.
@@ -118,7 +136,7 @@ export async function POST(request: Request) {
           timeSlotId: slot.id,
           status: "PENDING_CONFIRMATION",
           classType,
-          fee: feeFor(post, classType),
+          fee,
         },
       });
     });

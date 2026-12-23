@@ -20,7 +20,25 @@ export type DisputeReason = keyof typeof DISPUTE_REASONS;
 export const isDisputeReason = (v: unknown): v is DisputeReason =>
   typeof v === "string" && v in DISPUTE_REASONS;
 
-/** Whether a student can still report a class: it has started and the window hasn't closed. */
-export function withinDisputeWindow(startTime: string | Date, endTime: string | Date, now = Date.now()): boolean {
-  return new Date(startTime).getTime() <= now && now <= new Date(endTime).getTime() + DISPUTE_WINDOW_MS;
+/**
+ * When the report window closes: DISPUTE_WINDOW_HOURS after the later of the
+ * class end and the moment it was marked complete. Completion is when both
+ * sides get the "did your class happen?" prompt, and it can lag the end when
+ * nobody opens the app until the daily settlement run, so counting from it
+ * always leaves them the full window to confirm, report or mark a no-show.
+ */
+export function reportWindowClosesAt(endTime: string | Date, completedAt?: string | Date | null): Date {
+  const end = new Date(endTime).getTime();
+  const done = completedAt ? new Date(completedAt).getTime() : end;
+  return new Date(Math.max(end, done) + DISPUTE_WINDOW_MS);
+}
+
+/** Whether a class can still be reported or confirmed: it has started and the window hasn't closed. */
+export function withinDisputeWindow(
+  startTime: string | Date,
+  endTime: string | Date,
+  now = Date.now(),
+  completedAt?: string | Date | null,
+): boolean {
+  return new Date(startTime).getTime() <= now && now <= reportWindowClosesAt(endTime, completedAt).getTime();
 }

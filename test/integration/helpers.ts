@@ -74,6 +74,16 @@ export async function createUnpaidBooking({ fee = 1000, endsHoursAgo }: { fee?: 
   return { teacher, student, post, slot, booking };
 }
 
+/**
+ * Moves a slot so it ended `endsHoursAgo` hours ago. Classes are paid for while
+ * they're upcoming (payment is refused once a class starts), so settlement tests
+ * pay first and then move the class into the past.
+ */
+export async function moveSlotToPast(slotId: string, endsHoursAgo: number) {
+  const end = new Date(Date.now() - endsHoursAgo * 3600_000);
+  return prisma.timeSlot.update({ where: { id: slotId }, data: { startTime: new Date(end.getTime() - 3600_000), endTime: end } });
+}
+
 /** Calls the running app's API. */
 export async function api(path: string, init: { method?: string; body?: unknown; token?: string; headers?: Record<string, string> } = {}) {
   const res = await fetch(`${BASE_URL}${path}`, {

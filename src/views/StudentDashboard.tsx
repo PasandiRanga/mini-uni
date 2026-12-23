@@ -157,7 +157,7 @@ const DashboardContent = () => {
                   <ArrowUpRight className="h-3.5 w-3.5" />
                 </span>
               </div>
-              <p className={`mt-auto truncate font-serif leading-none tabular-nums ${String(stat.value).length > 7 ? "text-xl sm:text-2xl xl:text-[1.75rem]" : "text-2xl sm:text-[1.75rem] xl:text-3xl"}`} title={String(stat.value)}>{stat.value}</p>
+              <p className={`mt-auto truncate font-serif leading-none tabular-nums ${String(stat.value).length > 10 ? "text-lg xl:text-xl" : String(stat.value).length > 7 ? "text-xl xl:text-2xl" : "text-2xl sm:text-[1.75rem] xl:text-3xl"}`} title={String(stat.value)}>{stat.value}</p>
               <p className={`mt-2 min-h-[2rem] text-xs uppercase leading-tight tracking-[0.14em] ${featured ? "text-primary-foreground/70" : "text-muted-foreground"}`}>{stat.label}</p>
             </button>
           );
@@ -178,17 +178,17 @@ const DashboardContent = () => {
               <div className="space-y-4">
                 {upcomingClasses.length === 0 && <p className="text-sm text-muted-foreground">No upcoming classes</p>}
                 {upcomingClasses.map((uc) => (
-                  <div key={uc.id} className="flex items-center justify-between gap-3">
-                    <div className="min-w-0">
+                  // Title, teacher and time stack in one column so a narrow card
+                  // never squeezes the class name down to a letter.
+                  <div key={uc.id} className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
                       <p className="truncate font-medium">{uc.subject}</p>
                       <p className="truncate text-sm text-muted-foreground">{uc.teacher}</p>
+                      <p className="mt-0.5 text-sm text-foreground/80">{uc.date}, {uc.time}</p>
                     </div>
-                    <div className="shrink-0 text-right">
-                      <p className="text-sm">{uc.date} {uc.time}</p>
-                      {uc.googleMeetLink && (
-                        <a href={uc.googleMeetLink} target="_blank" rel="noreferrer" className="link-underline text-sm text-primary">Join</a>
-                      )}
-                    </div>
+                    {uc.googleMeetLink && (
+                      <a href={uc.googleMeetLink} target="_blank" rel="noreferrer" className="link-underline shrink-0 text-sm text-primary">Join</a>
+                    )}
                   </div>
                 ))}
               </div>
