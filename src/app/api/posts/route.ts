@@ -1,7 +1,7 @@
 export const dynamic = 'force-dynamic';
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { slotsWithSeats } from "@/lib/seats";
+import { offeringPriceError, slotsWithSeats } from "@/lib/seats";
 import { storeImage } from "@/lib/blob";
 import { isGoogleConfigured } from "@/lib/googleCalendar";
 
@@ -148,6 +148,11 @@ async function createPost(request: Request) {
                 const valid = ["INDIVIDUAL", "GROUP", "MASS"];
                 payload.classTypes = data.classTypes.filter((t: string) => valid.includes(t));
             }
+        }
+
+        if (inferredType === "TEACHER_OFFERING") {
+            const priceError = offeringPriceError(payload);
+            if (priceError) return NextResponse.json({ error: priceError, code: "INVALID_PRICE" }, { status: 400 });
         }
 
         const post = await prisma.post.create({ data: payload });

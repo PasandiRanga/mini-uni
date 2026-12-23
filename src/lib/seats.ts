@@ -30,6 +30,22 @@ export function feeFor(post: Pick<Post, "fee" | "groupFee">, classType: ClassTyp
   return new Prisma.Decimal(fee ?? 0);
 }
 
+const positive = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
+
+/**
+ * Checks a class offering's prices before it's saved. Fees are charged as-is
+ * from the student's wallet, so a zero or negative fee would hand out a free
+ * class or even credit the student. Returns an error message, or null if fine.
+ */
+export function offeringPriceError(p: { fee?: number | null; groupFee?: number | null; ratePerHour?: number | null; groupRatePerHour?: number | null; maxStudents?: number | null }): string | null {
+  if (!positive(p.fee)) return "Set a price per class above zero";
+  if (p.groupFee != null && !positive(p.groupFee)) return "Set a group price above zero";
+  if (p.ratePerHour != null && !positive(p.ratePerHour)) return "Set an hourly rate above zero";
+  if (p.groupRatePerHour != null && !positive(p.groupRatePerHour)) return "Set a group hourly rate above zero";
+  if (p.maxStudents != null && !(Number.isInteger(p.maxStudents) && p.maxStudents > 0)) return "Set how many students can join";
+  return null;
+}
+
 /** Seats a GROUP slot holds. A group with no cap set still needs room for more than one. */
 export const groupCapacity = (post: Pick<Post, "maxStudents">) => Math.max(post.maxStudents ?? 0, 2);
 

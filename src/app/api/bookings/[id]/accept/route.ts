@@ -19,6 +19,7 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
             NOT_FOUND: { error: "Booking not found", status: 404 },
             FORBIDDEN: { error: "This booking isn't yours to accept", status: 403 },
             NOT_PENDING: { error: "This request isn't waiting for your acceptance", status: 400 },
+            CLASS_STARTED: { error: "This class has already started, so the request can't be accepted any more", status: 400 },
         };
         const mapped = known[error?.message];
         if (mapped) return NextResponse.json({ error: mapped.error, code: error.message }, { status: mapped.status });

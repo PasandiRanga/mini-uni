@@ -27,6 +27,10 @@ export async function POST(request: Request) {
             BOOKING_CANCELLED: { error: "This class has been cancelled", status: 400 },
             ALREADY_PAID: { error: "This class has already been paid for", status: 400 },
             INSUFFICIENT_FUNDS: { error: "Your wallet balance doesn't cover this class", status: 400 },
+            NOT_AWAITING_PAYMENT: { error: "This class isn't waiting for payment : either the teacher hasn't accepted it yet or it was just cancelled. Refresh to see its latest status.", status: 400 },
+            CLASS_STARTED: { error: "This class has already started, so it can't be paid for any more", status: 400 },
+            INVALID_FEE: { error: "This class has no valid price, so it can't be paid for", status: 400 },
+            CURRENCY_MISMATCH: { error: "This class is priced in a different currency from your account, so it can't be paid from your wallet", status: 400 },
         };
 
         const mapped = known[error?.message];

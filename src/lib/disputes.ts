@@ -33,6 +33,7 @@ export async function canReportBooking(bookingId: string, studentId: string) {
     select: {
       studentId: true,
       status: true,
+      completedAt: true,
       dispute: { select: { id: true } },
       timeSlot: { select: { startTime: true, endTime: true } },
       walletTransactions: { where: { type: "RELEASE" }, select: { id: true } },
@@ -41,7 +42,7 @@ export async function canReportBooking(bookingId: string, studentId: string) {
   if (!b || b.studentId !== studentId) return { ok: false as const, error: "NOT_FOUND" };
   if (b.dispute) return { ok: false as const, error: "ALREADY_REPORTED" };
   if (!(REPORTABLE_STATUSES as readonly string[]).includes(b.status)) return { ok: false as const, error: "NOT_REPORTABLE" };
-  if (!withinDisputeWindow(b.timeSlot.startTime, b.timeSlot.endTime)) return { ok: false as const, error: "WINDOW_CLOSED" };
+  if (!withinDisputeWindow(b.timeSlot.startTime, b.timeSlot.endTime, Date.now(), b.completedAt)) return { ok: false as const, error: "WINDOW_CLOSED" };
   if (b.walletTransactions.length) return { ok: false as const, error: "ALREADY_SETTLED" };
   return { ok: true as const };
 }

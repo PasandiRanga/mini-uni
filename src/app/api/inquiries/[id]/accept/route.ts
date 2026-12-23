@@ -97,6 +97,12 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
             if (err?.message === "INSUFFICIENT_FUNDS") {
                 return NextResponse.json({ error: "Your wallet balance doesn't cover this class.", code: "INSUFFICIENT_FUNDS" }, { status: 400 });
             }
+            if (err?.message === "INVALID_FEE") {
+                return NextResponse.json({ error: "This offer has no valid price, so it can't be booked.", code: "INVALID_FEE" }, { status: 400 });
+            }
+            if (err?.message === "CURRENCY_MISMATCH") {
+                return NextResponse.json({ error: "This request is priced in a different currency from your account, so it can't be paid from your wallet.", code: "CURRENCY_MISMATCH" }, { status: 400 });
+            }
             throw err;
         }
 

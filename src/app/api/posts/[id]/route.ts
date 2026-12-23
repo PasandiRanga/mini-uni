@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { slotsWithSeats } from "@/lib/seats";
+import { offeringPriceError, slotsWithSeats } from "@/lib/seats";
 import { deleteImage, storeImage } from "@/lib/blob";
 import { getSessionFromRequest } from "@/lib/auth";
 
@@ -107,6 +107,11 @@ export async function PUT(request: Request, props: { params: Promise<{ id: strin
                 const valid = ["INDIVIDUAL", "GROUP", "MASS"];
                 updateData.classTypes = data.classTypes.filter((t: string) => valid.includes(t));
             }
+        }
+
+        if (existing.type === "TEACHER_OFFERING") {
+            const priceError = offeringPriceError(updateData);
+            if (priceError) return NextResponse.json({ error: priceError, code: "INVALID_PRICE" }, { status: 400 });
         }
 
         const updated = await prisma.post.update({

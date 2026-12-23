@@ -2,8 +2,40 @@ import prisma from "./prisma";
 import { refundBookingToStudent, settleDueBookings } from "./wallet";
 import { releaseSeat } from "./seats";
 import { createNotification } from "./notifications";
-import { DISPUTE_WINDOW_HOURS } from "./disputeReasons";
-import { Prisma } from "@prisma/client";
+import { DISPUTE_WINDOW_HOURS, reportWindowClosesAt } from "./disputeReasons";
+import { Prisma, type BookingStatus } from "@prisma/client";
+
+/** Paid classes that can be confirmed (or marked a no-show) once they're underway. */
+export const CONFIRMABLE_STATUSES: BookingStatus[] = ["PAYMENT_COMPLETED", "CONFIRMED", "IN_PROGRESS", "COMPLETED"];
+
+/**
+ * Whether a class is in its after-class window, when either side can say it
+ * happened (or the teacher can mark the student absent): paid, ended, not
+ * reported, settled or paid out, and the report window still open. Shared by
+ * the booking lists (to show the buttons) so they match what the routes accept.
+ */
+export function inAfterClassWindow(
+  b: {
+    status: BookingStatus;
+    settlementOutcome: string | null;
+    completedAt: Date | null;
+    timeSlot: { endTime: Date };
+    payment?: { status: string } | null;
+    dispute?: unknown;
+  },
+  paidOut: boolean,
+  now = Date.now(),
+): boolean {
+  return (
+    !b.dispute &&
+    !paidOut &&
+    !b.settlementOutcome &&
+    CONFIRMABLE_STATUSES.includes(b.status) &&
+    b.payment?.status === "COMPLETED" &&
+    b.timeSlot.endTime.getTime() <= now &&
+    now <= reportWindowClosesAt(b.timeSlot.endTime, b.completedAt).getTime()
+  );
+}
 
 /** Bookings that still hold a seat and haven't happened yet. */
 export const OPEN_BOOKING_STATUSES = ["PENDING_PAYMENT", "PAYMENT_COMPLETED", "PENDING_CONFIRMATION", "CONFIRMED"] as const;
@@ -30,6 +62,17 @@ export async function cancelBooking(bookingId: string, reason?: string, cancelle
   const cutoff = booking.timeSlot.startTime.getTime() - (60 * 60 * 1000);
   if (Date.now() > cutoff) throw new Error("TOO_LATE_TO_CANCEL");
 
+  // Claim the booking first, and only if nothing changed since we read it.
+  // A payment racing this cancel then can't confirm it (payment only confirms
+  // a booking still in PENDING_PAYMENT, and rolls back otherwise), and a payment
+  // that landed first makes this claim fail instead of cancelling a paid class
+  // without refunding it.
+  const claimed = await prisma.booking.updateMany({
+    where: { id: bookingId, status: booking.status },
+    data: { status: "CANCELLED", cancelledAt: new Date(), cancellationReason: reason ?? null },
+  });
+  if (claimed.count === 0) throw new Error("BOOKING_CHANGED");
+
   // A student withdrawing a request the teacher hadn't accepted: mark its inquiry
   // withdrawn too (only when still pending, so offer/accepted inquiries are left
   // alone).
@@ -42,29 +85,29 @@ export async function cancelBooking(bookingId: string, reason?: string, cancelle
   // cancelling it (by either side) is a full refund with no cancellation fee.
   const whoPaysFee = booking.status === "PENDING_CONFIRMATION" ? undefined : cancelledByUserId;
 
-  // Refund first: if the money has already cleared into the teacher's
-  // earnings there is nothing to reverse, and the booking stays as it is.
-  const refund = await refundBookingToStudent(bookingId, reason, whoPaysFee);
-
-  // Cancel and give the seat back together, so a group slot's seat count
-  // never disagrees with its bookings.
-  const cancelled = await prisma.$transaction(async (tx) => {
-    const updated = await tx.booking.update({
+  // If the money can't be returned (e.g. it already cleared to the teacher),
+  // undo the claim so the booking is left exactly as it was.
+  let refund: Awaited<ReturnType<typeof refundBookingToStudent>>;
+  try {
+    refund = await refundBookingToStudent(bookingId, reason, whoPaysFee);
+  } catch (err) {
+    await prisma.booking.update({
       where: { id: bookingId },
-      data: {
-        status: "CANCELLED",
-        cancelledAt: new Date(),
-        cancellationReason: reason ?? null,
-      },
+      data: { status: booking.status, cancelledAt: booking.cancelledAt, cancellationReason: booking.cancellationReason },
     });
+    throw err;
+  }
+
+  // Give the seat back, so a group slot's seat count matches its bookings.
+  const cancelled = await prisma.$transaction(async (tx) => {
     await releaseSeat(tx, booking.timeSlotId);
-    return updated;
+    return tx.booking.findUniqueOrThrow({ where: { id: bookingId } });
   });
 
   return {
     booking: cancelled,
     refunded: refund.refunded,
-    cancellationFee: refund.cancellationFee,
+    cancellationFee: "cancellationFee" in refund ? refund.cancellationFee : undefined,
   };
 }
 
@@ -79,18 +122,25 @@ export async function cancelBooking(bookingId: string, reason?: string, cancelle
 export async function acceptPendingBooking(bookingId: string, teacherId: string) {
   const booking = await prisma.booking.findUnique({
     where: { id: bookingId },
-    select: { id: true, teacherId: true, studentId: true, status: true, inquiryId: true },
+    select: { id: true, teacherId: true, studentId: true, status: true, inquiryId: true, timeSlot: { select: { startTime: true } } },
   });
   if (!booking) throw new Error("NOT_FOUND");
   if (booking.teacherId !== teacherId) throw new Error("FORBIDDEN");
   if (booking.status !== "PENDING_CONFIRMATION") throw new Error("NOT_PENDING");
+  // A request whose class has started is about to expire; it can't be accepted.
+  if (booking.timeSlot.startTime.getTime() <= Date.now()) throw new Error("CLASS_STARTED");
 
   // Flip the booking and its request inquiry together, so the Inquiries inbox
-  // and My Classes always read the same state.
-  await prisma.$transaction([
-    prisma.booking.update({ where: { id: bookingId }, data: { status: "PENDING_PAYMENT" } }),
-    prisma.inquiry.update({ where: { id: booking.inquiryId }, data: { status: "ACCEPTED" } }),
-  ]);
+  // and My Classes always read the same state. The status guard means a request
+  // the student cancelled a moment ago isn't brought back to life.
+  await prisma.$transaction(async (tx) => {
+    const flipped = await tx.booking.updateMany({
+      where: { id: bookingId, status: "PENDING_CONFIRMATION" },
+      data: { status: "PENDING_PAYMENT" },
+    });
+    if (flipped.count === 0) throw new Error("NOT_PENDING");
+    await tx.inquiry.update({ where: { id: booking.inquiryId }, data: { status: "ACCEPTED" } });
+  });
 
   await createNotification({
     userId: booking.studentId,
