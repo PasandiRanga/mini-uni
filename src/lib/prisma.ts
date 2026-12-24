@@ -14,6 +14,8 @@ import { PrismaClient } from '@prisma/client';
  *   behind one connection.
  * - `pool_timeout` gets more headroom than the 10s default, because each round
  *   trip to the database is slow from a dev machine.
+ * - `connect_timeout` is 15s instead of 5s, so waking a suspended Neon database
+ *   doesn't fail the request.
  *
  * Values already in the URL win. PRISMA_CONNECTION_LIMIT and
  * PRISMA_POOL_TIMEOUT override the defaults without editing the URL.
@@ -37,6 +39,12 @@ export const withPoolDefaults = (raw: string | undefined) => {
     }
     if (!params.has('pool_timeout')) {
         params.set('pool_timeout', process.env.PRISMA_POOL_TIMEOUT || '20');
+    }
+    // Neon suspends an idle database and wakes it on the next connection. The
+    // 5s default sometimes gives up mid-wake (P1001 "Can't reach database
+    // server"), so allow 15s.
+    if (!params.has('connect_timeout')) {
+        params.set('connect_timeout', process.env.PRISMA_CONNECT_TIMEOUT || '15');
     }
 
     return url.toString();

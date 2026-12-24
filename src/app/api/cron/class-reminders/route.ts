@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { reportError } from "@/lib/errorAlerts";
 import { isAuthorizedCron } from "@/lib/cronAuth";
 import { sendClassReminders } from "@/lib/reminders";
@@ -15,7 +16,16 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   try {
-    const sent = await sendClassReminders(new URL(request.url).origin);
+    const origin = new URL(request.url).origin;
+    let sent;
+    try {
+      sent = await sendClassReminders(origin);
+    } catch (error) {
+      // A database that was asleep can miss the first connection; try once more.
+      if (!(error instanceof Prisma.PrismaClientInitializationError)) throw error;
+      await new Promise((r) => setTimeout(r, 2000));
+      sent = await sendClassReminders(origin);
+    }
     return NextResponse.json({ ok: true, sent });
   } catch (error) {
     await reportError("Class reminders cron", error);
