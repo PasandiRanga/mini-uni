@@ -177,8 +177,8 @@ const StudentInquiries = () => {
 
   return (
     <section className="overflow-hidden rounded-3xl border border-border/70 bg-card shadow-soft">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 px-6 py-5">
-        <div>
+      <div className="flex items-start justify-between gap-3 border-b border-border/60 px-4 py-5 sm:px-6">
+        <div className="min-w-0">
           <h2 className="type-section">
             Your <span className="font-serif italic font-semibold">inquiries</span>
           </h2>
@@ -186,14 +186,14 @@ const StudentInquiries = () => {
             Messages about classes - ones you&apos;ve received and ones you&apos;ve sent.
           </p>
         </div>
-        <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={load} disabled={loading}>
+        <Button variant="ghost" size="sm" className="shrink-0 text-muted-foreground" onClick={load} disabled={loading} aria-label="Refresh inquiries">
           <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
           <span className="hidden sm:inline">Refresh</span>
         </Button>
       </div>
 
       {/* Received / Sent toggle */}
-      <div className="flex gap-2 px-6 pt-5">
+      <div className="flex flex-wrap gap-2 px-4 pt-5 sm:px-6">
         {([
           { id: "received", label: "Received", icon: Inbox, count: visibleReceived.length },
           { id: "sent", label: "Sent", icon: Send, count: sent.length },
@@ -201,7 +201,7 @@ const StudentInquiries = () => {
           <button
             key={t.id}
             onClick={() => setBox(t.id)}
-            className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors ${
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-sm font-medium sm:gap-2 sm:px-3.5 transition-colors ${
               box === t.id
                 ? "border-primary bg-primary/[0.08] text-primary"
                 : "border-border/70 text-muted-foreground hover:bg-muted/60"
@@ -214,7 +214,7 @@ const StudentInquiries = () => {
         ))}
       </div>
 
-      <div className="p-6">
+      <div className="p-4 sm:p-6">
         {loading && items.length === 0 ? (
           <div className="flex items-center justify-center py-10">
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />

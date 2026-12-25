@@ -511,7 +511,7 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-2">
-              <p className="min-w-0 flex-1 truncate font-medium">{title}</p>
+              <p className="line-clamp-2 min-w-0 flex-1 break-words font-medium leading-snug">{title}</p>
               <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium ${statusClasses(b.status)}`}>{statusLabel(b)}</span>
             </div>
             <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
@@ -727,12 +727,12 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
 
   return (
     <section className="overflow-hidden rounded-[1.5rem] border border-border/70 bg-card/80 shadow-card backdrop-blur-sm">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 px-6 py-5">
-        <h2 className="type-section">
+      <div className="flex items-center justify-between gap-2 border-b border-border/60 px-4 py-5 sm:px-6">
+        <h2 className="type-section min-w-0">
           {preview ? 'Upcoming' : 'My'} <span className="font-serif font-semibold">classes</span>
         </h2>
-        <div className="flex items-center gap-1">
-          <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={fetchBookings} disabled={loading}>
+        <div className="flex shrink-0 items-center gap-1">
+          <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={fetchBookings} disabled={loading} aria-label="Refresh classes">
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             <span className="hidden sm:inline">Refresh</span>
           </Button>
@@ -753,7 +753,7 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
 
       {/* Status filters */}
       {!preview && (
-        <div className="flex flex-wrap gap-1.5 border-b border-border/60 px-6 py-3">
+        <div className="flex gap-1 overflow-x-auto border-b border-border/60 px-4 py-3 [scrollbar-width:none] sm:gap-1.5 sm:px-6">
           {VIEWS.map((v) => {
             const active = v.id === view;
             const count = countFor(v.statuses);
@@ -761,7 +761,7 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
               <button
                 key={v.id}
                 onClick={() => { setView(v.id); setShowAll(false); }}
-                className={`flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${active
+                className={`flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[13px] font-medium transition-colors sm:gap-2 sm:px-4 sm:text-sm ${active
                   ? 'bg-primary text-primary-foreground shadow-soft'
                   : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground'
                   }`}
@@ -774,7 +774,7 @@ const MyClasses: React.FC<MyClassesProps> = ({ preview = false, onViewAll }) => 
         </div>
       )}
 
-      <div className="p-6">
+      <div className="p-4 sm:p-6">
         {loading && items.length === 0 ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
         ) : items.length === 0 ? (

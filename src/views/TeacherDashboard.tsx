@@ -48,6 +48,17 @@ import NotificationBell from "@/components/notifications/NotificationBell";
 import AppSidebar, { type SidebarSection } from "@/components/layout/AppSidebar";
 import { CustomizeWidgets, useWidgetPrefs, type WidgetDef } from "@/components/dashboard/CustomizeWidgets";
 
+// Same wording as the wallet page's history.
+const TX_LABELS: Record<string, string> = {
+  DEPOSIT: "Payment received",
+  RELEASE: "Earnings released",
+  COMMISSION: "Service fee",
+  WITHDRAWAL: "Withdrawal",
+  REFUND: "Refund",
+  REVERSAL: "Class cancelled",
+  PENALTY: "No-show penalty",
+};
+
 const greeting = () => {
   const h = new Date().getHours();
   if (h < 12) return "Good morning";
@@ -330,7 +341,7 @@ const TeacherDashboard = () => {
           ) : activeTab === "students" ? (
             <TeacherStudents />
           ) : activeTab === "explore" ? (
-            <ExploreContent />
+            <ExploreContent embedded />
           ) : activeTab === "posts" ? (
             <TeacherPosts />
           ) : activeTab === "inquiries" ? (
@@ -577,26 +588,26 @@ const TeacherDashboard = () => {
               {show("wallet") && (
               <div className="relative overflow-hidden rounded-3xl bg-foreground p-7 text-background shadow-elevated grain sm:p-9">
                 <div className="absolute -right-16 -top-16 h-56 w-56 rounded-full bg-primary/20 blur-3xl" />
-                <div className="relative flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between">
+                <div className="relative flex flex-col gap-8">
                   <div>
                     <p className="mb-1 text-xs font-semibold uppercase tracking-[0.18em] text-background/50">Your wallet</p>
                     <h3 className="mb-6 font-serif text-2xl italic text-background/90">Secure, escrow-based payments.</h3>
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-10">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-6">
                       <div>
-                        <p className="font-serif text-2xl italic tabular-nums xl:text-3xl">{formatMoneyCompact(wallet?.releasedBalance, currency)}</p>
+                        <p className="font-serif text-2xl italic tabular-nums">{formatMoneyCompact(wallet?.releasedBalance, currency)}</p>
                         <p className="mt-1 text-xs uppercase tracking-[0.14em] text-background/60">Available</p>
                       </div>
                       <div>
-                        <p className="font-serif text-2xl italic tabular-nums xl:text-3xl">{formatMoneyCompact(wallet?.pendingBalance, currency)}</p>
+                        <p className="font-serif text-2xl italic tabular-nums">{formatMoneyCompact(wallet?.pendingBalance, currency)}</p>
                         <p className="mt-1 text-xs uppercase tracking-[0.14em] text-background/60">Pending</p>
                       </div>
                       <div>
-                        <p className="font-serif text-2xl italic tabular-nums xl:text-3xl">{formatMoneyCompact(wallet?.totalEarnings, currency)}</p>
+                        <p className="font-serif text-2xl italic tabular-nums">{formatMoneyCompact(wallet?.totalEarnings, currency)}</p>
                         <p className="mt-1 text-xs uppercase tracking-[0.14em] text-background/60">All time</p>
                       </div>
                     </div>
                   </div>
-                  <div className="flex w-full flex-col gap-3 lg:w-72">
+                  <div className="flex w-full flex-col gap-3">
                     <Button
                       className="w-full bg-background text-foreground hover:bg-background/90"
                       onClick={() => goTab("wallet")}
@@ -607,9 +618,9 @@ const TeacherDashboard = () => {
                       <p className="font-medium text-background/90">Recent transactions</p>
                       <div className="mt-3 space-y-2.5">
                         {(wallet?.transactions || []).slice(0, 3).map((t: any) => (
-                          <div key={t.id} className="flex items-center justify-between text-sm text-background/75">
-                            <span>{t.type}</span>
-                            <span className="font-medium text-background/90">{formatMoney(t.amount, currency)}</span>
+                          <div key={t.id} className="flex items-center justify-between gap-3 text-sm text-background/75">
+                            <span className="min-w-0 truncate">{TX_LABELS[t.type] ?? "Transaction"}</span>
+                            <span className="shrink-0 font-medium tabular-nums text-background/90">{formatMoney(t.amount, currency)}</span>
                           </div>
                         ))}
                         {(wallet?.transactions || []).length === 0 && (

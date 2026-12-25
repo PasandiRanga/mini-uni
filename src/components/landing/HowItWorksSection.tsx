@@ -38,7 +38,8 @@ const HowItWorksSection = () => {
           <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-accent">The process</p>
           <h2 className="text-4xl sm:text-5xl font-normal leading-tight">
             Four steps from curiosity
-            <span className="font-serif italic text-gradient font-semibold"> to class.</span>
+            {" "}
+            <span className="font-serif italic text-gradient font-semibold">to class.</span>
           </h2>
         </Reveal>
 

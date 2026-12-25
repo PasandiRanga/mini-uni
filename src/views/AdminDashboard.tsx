@@ -182,26 +182,26 @@ const AdminDashboard = () => {
         </div>
 
         <Tabs defaultValue="overview" className="w-full">
-          <TabsList className="mb-6 h-auto max-w-full flex-wrap justify-start rounded-2xl border border-border/70 bg-card/75 p-1.5 shadow-soft backdrop-blur-xl">
-            <TabsTrigger value="overview" className="gap-2">
+          <TabsList className="mb-6 flex h-auto w-full max-w-full justify-start overflow-x-auto rounded-2xl border border-border/70 bg-card/75 p-1.5 shadow-soft backdrop-blur-xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:w-fit">
+            <TabsTrigger value="overview" className="shrink-0 gap-2">
               <BarChart3 className="h-4 w-4" /> Overview
             </TabsTrigger>
-            <TabsTrigger value="teachers" className="gap-2">
+            <TabsTrigger value="teachers" className="shrink-0 gap-2">
               <ShieldCheck className="h-4 w-4" /> Teacher verification
               <CountBadge n={counts.teachers} />
             </TabsTrigger>
-            <TabsTrigger value="students" className="gap-2">
+            <TabsTrigger value="students" className="shrink-0 gap-2">
               <Users className="h-4 w-4" /> Students
             </TabsTrigger>
-            <TabsTrigger value="topups" className="gap-2">
+            <TabsTrigger value="topups" className="shrink-0 gap-2">
               <Banknote className="h-4 w-4" /> Top-ups
               <CountBadge n={counts.topups} />
             </TabsTrigger>
-            <TabsTrigger value="withdrawals" className="gap-2">
+            <TabsTrigger value="withdrawals" className="shrink-0 gap-2">
               <Wallet className="h-4 w-4" /> Withdrawals
               <CountBadge n={counts.withdrawals} />
             </TabsTrigger>
-            <TabsTrigger value="disputes" className="gap-2">
+            <TabsTrigger value="disputes" className="shrink-0 gap-2">
               <Flag className="h-4 w-4" /> Disputes
               <CountBadge n={counts.disputes} />
             </TabsTrigger>
@@ -308,10 +308,10 @@ const Overview = () => {
       {sections.map((sec) => (
         <section key={sec.group}>
           <h3 className="mb-3 text-sm font-semibold text-muted-foreground">{sec.group}</h3>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
             {sec.items.map((s) => (
-              <div key={s.label} className="rounded-2xl border border-border/70 bg-card/80 p-5 shadow-card">
-                <p className="text-2xl font-semibold tabular-nums">{s.value}</p>
+              <div key={s.label} className="min-w-0 rounded-2xl border border-border/70 bg-card/80 p-4 shadow-card sm:p-5">
+                <p className="break-words text-xl font-semibold tabular-nums sm:text-2xl">{s.value}</p>
                 <p className="mt-1 text-sm text-muted-foreground">{s.label}</p>
               </div>
             ))}

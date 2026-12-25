@@ -139,8 +139,8 @@ const TeacherPosts = () => {
           <img src={p.thumbnailUrl} alt={p.title || "thumbnail"} className="h-40 w-full object-cover" />
         )}
 
-        <div className="flex items-start justify-between gap-4 p-5">
-          <div className="min-w-0">
+        <div className="flex items-start justify-between gap-2 p-4 sm:gap-4 sm:p-5">
+          <div className="min-w-0 flex-1">
             <div className="mb-2 flex flex-wrap items-center gap-2">
               <h3 className="font-medium">{p.title || p.subject || "Post"}</h3>
               {p.isActive === false && <span className="text-xs text-muted-foreground">Inactive</span>}
@@ -196,7 +196,7 @@ const TeacherPosts = () => {
 
   return (
     <section className="mx-auto w-full max-w-3xl overflow-hidden rounded-3xl border border-border/70 bg-card shadow-soft">
-      <div className="flex items-center justify-between border-b border-border/60 px-6 py-5">
+      <div className="flex items-center justify-between gap-3 border-b border-border/60 px-4 py-5 sm:px-6">
         <h2 className="type-section">
           My <span className="font-serif font-semibold">posts</span>
           {posts.length > 0 && <span className="ml-2 text-sm font-normal text-muted-foreground">({posts.length})</span>}
@@ -212,7 +212,7 @@ const TeacherPosts = () => {
         </div>
       </div>
 
-      <div className="p-6">
+      <div className="p-4 sm:p-6">
         {loading && posts.length === 0 ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
         ) : posts.length === 0 ? (

@@ -67,7 +67,9 @@ type PostItem = {
 };
 
 const ALL_SUBJECTS = "All Subjects";
-const ExploreContent: React.FC = () => {
+/** `embedded`: rendered inside a dashboard, which already pads the page. */
+const ExploreContent: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
+  const containerClass = embedded ? "w-full" : "page-container";
   const [posts, setPosts] = useState<PostItem[]>([]);
   const [isLoadingPosts, setIsLoadingPosts] = useState(false);
   const [bookPost, setBookPost] = useState<BookablePost | null>(null);
@@ -227,7 +229,7 @@ const ExploreContent: React.FC = () => {
   // A profile opened from a card or a post author stays in this content area.
   if (viewPerson) {
     return (
-      <div className="page-container py-6">
+      <div className={`${containerClass} py-6`}>
         <div className="mx-auto max-w-3xl">
           <Button variant="ghost" className="mb-4 gap-2 pl-2" onClick={() => setViewPerson(null)}>
             <ArrowLeft className="h-4 w-4" /> Back to Explore
@@ -243,7 +245,7 @@ const ExploreContent: React.FC = () => {
   return (
     <div className="pt-2">
       <div>
-        <div className="page-container pt-4">
+        <div className={`${containerClass} pt-4`}>
           <section className="page-section relative overflow-hidden shadow-elevated grain">
             <div className="relative px-6 py-10 sm:px-10">
               <div className="mx-auto max-w-3xl text-center">
@@ -376,7 +378,7 @@ const ExploreContent: React.FC = () => {
           </section>
         </div>
 
-        <div className="page-container py-8">
+        <div className={`${containerClass} py-8`}>
           <div className="mx-auto max-w-5xl transition-all duration-300">
             <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
               <div className="flex rounded-full border border-border/60 bg-muted/80 p-1">
@@ -565,20 +567,20 @@ const ExploreContent: React.FC = () => {
 
                     <div className="flex flex-1 flex-col p-6">
                       <div className="mb-4 flex items-start justify-between gap-3">
-                        <div className="flex items-center gap-3">
+                        <div className="flex min-w-0 items-center gap-3">
                           <button
                             type="button"
                             onClick={() => post.user && (isTeacherPost ? openTeacherProfile(post.user.id, authorName) : setViewPerson({ id: post.user.id, type: "student" }))}
-                            className="flex h-12 w-12 items-center justify-center rounded-xl gradient-hero text-lg font-semibold text-primary-foreground transition-transform hover:scale-105"
+                            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl gradient-hero text-lg font-semibold text-primary-foreground transition-transform hover:scale-105"
                             aria-label={`View ${authorName}`}
                           >
                             {authorName.split(' ').map(n => n[0]).slice(0, 2).join('')}
                           </button>
-                          <div>
+                          <div className="min-w-0">
                             <button
                               type="button"
                               onClick={() => post.user && (isTeacherPost ? openTeacherProfile(post.user.id, authorName) : setViewPerson({ id: post.user.id, type: "student" }))}
-                              className="font-semibold transition-colors hover:text-primary"
+                              className="block text-left font-semibold leading-snug transition-colors hover:text-primary"
                             >
                               {authorName}
                             </button>

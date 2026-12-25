@@ -111,8 +111,8 @@ const Navbar = () => {
 
       {/* Mobile Menu */}
       {isOpen && (
-        <div className="md:hidden bg-card border-b border-border animate-fade-in">
-          <div className="container mx-auto px-4 py-4 space-y-3">
+        <div className="surface-glass mx-auto mt-2 max-w-7xl rounded-2xl animate-fade-in md:hidden">
+          <div className="space-y-1 px-4 py-4">
             {!isAuthenticated ? (
               // Guest mobile nav
               <>

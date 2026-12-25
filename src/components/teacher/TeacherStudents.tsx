@@ -76,7 +76,7 @@ const TeacherStudents = () => {
 
   return (
     <section className="overflow-hidden rounded-3xl border border-border/70 bg-card shadow-soft">
-      <div className="flex items-center justify-between border-b border-border/60 px-6 py-5">
+      <div className="flex items-center justify-between gap-3 border-b border-border/60 px-4 py-5 sm:px-6">
         <h2 className="type-section">
           Your <span className="font-serif font-semibold">students</span>
           {students.length > 0 && <span className="ml-2 text-sm font-normal text-muted-foreground">({students.length})</span>}
@@ -87,7 +87,7 @@ const TeacherStudents = () => {
         </Button>
       </div>
 
-      <div className="p-6">
+      <div className="p-4 sm:p-6">
         {loading && students.length === 0 ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
         ) : students.length === 0 ? (

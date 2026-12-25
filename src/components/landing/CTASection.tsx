@@ -17,7 +17,8 @@ const CTASection = () => {
 
               <h3 className="mb-5 text-3xl lg:text-4xl font-normal leading-tight">
                 Ready to start
-                <span className="font-serif italic text-gradient font-semibold"> learning?</span>
+                {" "}
+                <span className="font-serif italic text-gradient font-semibold">learning?</span>
               </h3>
 
               <p className="mb-10 max-w-md leading-relaxed text-muted-foreground">

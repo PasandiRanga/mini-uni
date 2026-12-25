@@ -57,7 +57,7 @@ const DashboardContent = () => {
   const showLeft = show("upcoming") || show("calendar");
   const showRight = show("teachers");
 
-  if (activeTab === 'explore') return <ExploreContent />;
+  if (activeTab === 'explore') return <ExploreContent embedded />;
 
   if (activeTab === 'schedule') return <ScheduleCalendar />;
 

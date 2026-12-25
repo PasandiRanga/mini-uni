@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import React, { createContext, useContext, useEffect, useState, PropsWithChildren } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
@@ -46,7 +46,9 @@ const todayLabel = () =>
   new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
 
 const DashboardLayout: React.FC<PropsWithChildren> = ({ children }) => {
-  const [activeTab, setActiveTab] = useState("overview");
+  const pathname = usePathname();
+  // Pages outside the dashboard (e.g. Find teachers) use this layout too; none of the tabs is theirs.
+  const [activeTab, setActiveTab] = useState(() => (pathname?.startsWith("/student/dashboard") ? "overview" : ""));
   const [moreOpen, setMoreOpen] = useState(false);
   const [inquiryUnreadCount, setInquiryUnreadCount] = useState(0);
   const { user, logout } = useAuth();
@@ -189,7 +191,7 @@ const DashboardLayout: React.FC<PropsWithChildren> = ({ children }) => {
             <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
               <SheetTrigger asChild>
                 <button
-                  className={`flex flex-col items-center gap-0.5 rounded-full px-4 py-1.5 transition-all duration-300 ${!["overview", "schedule"].includes(activeTab) ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+                  className={`flex flex-col items-center gap-0.5 rounded-full px-4 py-1.5 transition-all duration-300 ${activeTab && !["overview", "schedule"].includes(activeTab) ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
                   aria-label="More"
                 >
                     <span className="relative">

@@ -241,8 +241,8 @@ const TeacherWallet: React.FC<TeacherWalletProps> = ({ onOpenSettings }) => {
 
   return (
     <div className="mx-auto w-full max-w-4xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
           <h2 className="type-title">
             Your <span className="font-serif text-gradient font-semibold">wallet</span>
           </h2>
@@ -250,7 +250,7 @@ const TeacherWallet: React.FC<TeacherWalletProps> = ({ onOpenSettings }) => {
             Class payments are held until {DISPUTE_WINDOW_HOURS} hours after each class, in case a student reports a problem, then become available to withdraw.
           </p>
         </div>
-        <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={fetchWallet} disabled={loading}>
+        <Button variant="ghost" size="sm" className="shrink-0 text-muted-foreground" onClick={fetchWallet} disabled={loading} aria-label="Refresh wallet">
           <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
           <span className="hidden sm:inline">Refresh</span>
         </Button>
@@ -330,12 +330,12 @@ const TeacherWallet: React.FC<TeacherWalletProps> = ({ onOpenSettings }) => {
       {/* Money still in escrow */}
       {(wallet?.holds?.length ?? 0) > 0 && (
         <section className="overflow-hidden rounded-3xl border border-border/70 bg-card shadow-soft">
-          <div className="flex items-center justify-between border-b border-border/60 px-6 py-5">
+          <div className="border-b border-border/60 px-4 py-5 sm:px-6">
             <h3 className="type-section">
               On <span className="font-serif font-semibold">hold</span>
               <span className="ml-2 text-sm font-normal text-muted-foreground">({wallet?.holds.length})</span>
             </h3>
-            <p className="text-xs text-muted-foreground">
+            <p className="mt-1 text-xs text-muted-foreground">
               Released {DISPUTE_WINDOW_HOURS} hours after the class ends, less the {wallet?.commissionPercent ?? 0}% service fee
             </p>
           </div>
@@ -344,7 +344,7 @@ const TeacherWallet: React.FC<TeacherWalletProps> = ({ onOpenSettings }) => {
               const releasesAt = h.releasesAt ? new Date(h.releasesAt) : null;
               const isDue = releasesAt ? releasesAt.getTime() <= Date.now() : false;
               return (
-                <div key={h.bookingId} className="flex items-center justify-between gap-4 px-6 py-4">
+                <div key={h.bookingId} className="flex items-center justify-between gap-3 px-4 py-4 sm:gap-4 sm:px-6">
                   <div className="min-w-0">
                     <p className="truncate font-medium">{h.title}</p>
                     <p className="mt-0.5 truncate text-sm text-muted-foreground">
@@ -377,14 +377,14 @@ const TeacherWallet: React.FC<TeacherWalletProps> = ({ onOpenSettings }) => {
       {/* Withdrawal requests */}
       {(wallet?.withdrawals?.length ?? 0) > 0 && (
         <section className="overflow-hidden rounded-3xl border border-border/70 bg-card shadow-soft">
-          <div className="border-b border-border/60 px-6 py-5">
+          <div className="border-b border-border/60 px-4 py-5 sm:px-6">
             <h3 className="type-section">
               Withdrawal <span className="font-serif font-semibold">requests</span>
             </h3>
           </div>
           <div className="divide-y divide-border/60">
             {wallet?.withdrawals.map((w) => (
-              <div key={w.id} className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
+              <div key={w.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="font-semibold">{formatMoney(w.amount, w.currency || currency)}</p>
@@ -419,16 +419,16 @@ const TeacherWallet: React.FC<TeacherWalletProps> = ({ onOpenSettings }) => {
 
       {/* Activity */}
       <section className="overflow-hidden rounded-3xl border border-border/70 bg-card shadow-soft">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 px-6 py-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 px-4 py-4 sm:px-6 sm:py-5">
           <h3 className="type-section">
             Transaction <span className="font-serif font-semibold">history</span>
           </h3>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="-mx-1 flex max-w-full gap-1 overflow-x-auto px-1 [scrollbar-width:none] sm:gap-1.5">
             {FILTERS.map((f) => (
               <button
                 key={f.id}
                 onClick={() => setFilter(f.id)}
-                className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${filter === f.id
+                className={`shrink-0 rounded-full px-3 py-1.5 text-sm font-medium transition-colors sm:px-4 ${filter === f.id
                   ? "bg-primary text-primary-foreground shadow-soft"
                   : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
                   }`}
@@ -439,7 +439,7 @@ const TeacherWallet: React.FC<TeacherWalletProps> = ({ onOpenSettings }) => {
           </div>
         </div>
 
-        <div className="p-6">
+        <div className="p-4 sm:p-6">
           {loading && !wallet ? (
             <p className="text-sm text-muted-foreground">Loading…</p>
           ) : transactions.length === 0 ? (
@@ -455,8 +455,8 @@ const TeacherWallet: React.FC<TeacherWalletProps> = ({ onOpenSettings }) => {
                 const Icon = TX_ICONS[t.type] ?? Receipt;
                 const outgoing = t.type === "WITHDRAWAL" || t.type === "REVERSAL" || t.type === "COMMISSION";
                 return (
-                  <div key={t.id} className="flex items-center gap-4 rounded-2xl border border-border/70 bg-background/40 p-4">
-                    <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${outgoing ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary"}`}>
+                  <div key={t.id} className="flex items-center gap-3 rounded-2xl border border-border/70 bg-background/40 p-3 sm:gap-4 sm:p-4">
+                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full sm:h-10 sm:w-10 ${outgoing ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary"}`}>
                       <Icon className="h-4 w-4" />
                     </span>
                     <div className="min-w-0 flex-1">
@@ -478,7 +478,7 @@ const TeacherWallet: React.FC<TeacherWalletProps> = ({ onOpenSettings }) => {
                         )}
                       </p>
                     </div>
-                    <p className={`shrink-0 font-semibold ${outgoing ? "text-muted-foreground" : "text-foreground"}`}>
+                    <p className={`shrink-0 text-sm font-semibold sm:text-base ${outgoing ? "text-muted-foreground" : "text-foreground"}`}>
                       {outgoing ? "−" : "+"}{formatMoney(t.amount, currency)}
                     </p>
                   </div>

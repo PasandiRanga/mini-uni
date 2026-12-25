@@ -9,6 +9,7 @@ import { useTeacherProfile } from "@/contexts/TeacherProfileContext";
 import { useAuth } from "@/contexts/AuthContext";
 import Footer from "@/components/layout/Footer";
 import DashboardLayout from "@/components/layout/DashboardLayout";
+import Navbar from "@/components/layout/Navbar";
 import { RatingBadge } from "@/components/reviews/StarRating";
 import { SuggestInput } from "@/components/ui/suggest-input";
 import { TeacherCard } from "@/components/teacher/TeacherCard";
@@ -30,7 +31,7 @@ const FindTeacher: React.FC = () => {
   const [viewType, setViewType] = useState<'grid' | 'compact'>('grid');
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const router = useRouter();
   const { openTeacherProfile } = useTeacherProfile();
 
@@ -56,10 +57,13 @@ const FindTeacher: React.FC = () => {
     });
   }, [teachers, query, subject, grade, minPrice, maxPrice, minRating]);
 
+  // Signed-in students browse inside their dashboard; guests get the public site header.
+  const Shell = isAuthenticated ? DashboardLayout : PublicShell;
+
   return (
     <div className="min-h-screen bg-background">
-      <DashboardLayout>
-        <main className="page-container pb-20 pt-28">
+      <Shell>
+        <main className={isAuthenticated ? "page-container pb-20 pt-6" : "page-container pb-20 pt-28"}>
           <div className="mx-auto mb-8 max-w-4xl text-center">
             <h1 className="type-page-title">Find <span className="font-serif italic text-gradient font-semibold">teachers</span></h1>
             <p className="text-muted-foreground">Browse verified teachers, compare prices and book classes.</p>
@@ -218,10 +222,17 @@ const FindTeacher: React.FC = () => {
             </div>
           </div>
         </main>
-      </DashboardLayout>
-      <Footer />
+      </Shell>
+      {!isAuthenticated && <Footer />}
     </div>
   );
 };
+
+const PublicShell = ({ children }: { children: React.ReactNode }) => (
+  <>
+    <Navbar />
+    {children}
+  </>
+);
 
 export default FindTeacher;

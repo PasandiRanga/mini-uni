@@ -89,7 +89,7 @@ const ScheduleCalendar = () => {
   return (
     <>
       <section className="flex flex-col overflow-hidden rounded-[1.5rem] border border-border/70 bg-card/80 shadow-card backdrop-blur-sm">
-        <div className="flex items-center justify-between border-b border-border/60 px-6 py-5">
+        <div className="flex items-center justify-between gap-3 border-b border-border/60 px-4 py-5 sm:px-6">
           <h2 className="type-section">
             Your <span className="font-serif font-semibold">schedule</span>
           </h2>
